@@ -23,7 +23,7 @@ It always exits `0`. Each line is `ok` or `missing`, and each missing line says 
 
 - `recording: ready` — go on.
 - `recording: blocked` — the app is down, a secret is unset, or `$OUT` isn't writable. Fix that line and run the check again.
-- `recording: skipped` — Playwright or its Chromium is missing. Write `- **Recording:** Skipped — <missing line>` under `## Evidence`, put the line's install hint in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on.
+- `recording: skipped` — Playwright or its Chromium is missing. Write `- **Recording:** Skipped — <missing line>` under `## Verification` (inside `More details`), omit `## Screenshots & recordings`, put the line's install hint in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on.
 
 A missing `ffmpeg` or upload path never stops the run: videos stay `.webm`, or the media stays in `$OUT` and the PR gets the `Skipped` line from `attach-media.md`.
 
@@ -76,8 +76,8 @@ Both sides use the same checkout and the same running app. Start with a clean wo
 
 ## 5. Add it to the PR
 
-1. Under `## Evidence`, write one line per side with its counts, for example `**Before:** 1 of 3 assertions failed · **After:** 3 of 3 passed`. Put the media under those lines.
-2. Upload the media with [`../bmo-pr/attach-media.md`](../bmo-pr/attach-media.md).
+1. Under `## Verification` (inside `More details`), write one line per side with its assertion counts, for example `**Before:** 1 of 3 assertions failed · **After:** 3 of 3 passed`.
+2. When videos or screenshots were produced, place them under top-level `## Screenshots & recordings` (outside `More details`) and upload them with [`../bmo-pr/attach-media.md`](../bmo-pr/attach-media.md). Omit `## Screenshots & recordings` when no media is attached.
 
 When the user only wants to review the evidence (for example, on a merged PR), skip this step and give them the path to `$OUT/index.html`.
 
