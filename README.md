@@ -22,6 +22,7 @@ Diagram sources live in [`docs/diagrams/`](docs/diagrams/): open a `.excalidraw`
 |-------|----------------|
 | `/bmo-block-reviewer` | Deterministic `ast-grep` pre-scan (`checks/run-checks.py`, auto-detected stack profiles, diff-line ratchet) + two-pass findings-first AI review: Pass 1 (`[issue]`) catches correctness, contract, security, performance, and false-test defects; Pass 2 (`[style]`) checks conventions across domain catalogs (`core`, `frontend`, `backend`, `database`, `testing`). |
 | `/bmo-commit` | Creates a git commit strictly from staged changes without editing files or running formatters, matching the repository's commit style. |
+| `/bmo-diff-simplifier` | Read-only audit that finds removable production LOC via upstream/platform reuse, DRY consolidation, and KISS cuts without changing behavior; runs standalone or as a `bmo-builder` Phase `3b` subagent when a unit exceeds 150 production LOC. |
 | `/bmo-document-html` | Produces standalone, graphics-first technical documentation as a self-contained HTML page with diagrams, semantic layout, and light/dark styling. |
 | `/bmo-git-stack-update-refs-push` | Rebases a local branch stack with `git rebase --update-refs`, aligns upstream tracking, and publishes rewritten tips with `--force-with-lease`. |
 | `/bmo-integration-tests` | Adds or extends service integration tests against real databases, HTTP/gRPC/RPC transports, and message brokers using the smallest real stack that proves the production boundary. |

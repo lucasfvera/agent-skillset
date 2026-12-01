@@ -146,7 +146,7 @@ Do not wait for the user to type `continue` before the review sub-phase. This bu
 
 **Done for 3a:** The review digest lists every changed file in some block; every digest path is under a recorded `WORKTREE_PATH`; `git -C "$REPO_ROOT" diff --name-only` and `git -C "$REPO_ROOT" diff --cached --name-only` show no implementation files; verification ran.
 
-### 3b — Deterministic pre-scan & parallel block review
+### 3b — Deterministic pre-scan, parallel block review & diff simplification
 
 1. **Deterministic `ast-grep` pre-scan (before spawning AI subagents):** For each affected repo worktree, run:
    ```bash
@@ -164,20 +164,20 @@ For **each block**, spawn **one** read-only background subagent in parallel usin
 
 Each subagent reads [`bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.md), loads only the domain catalogs (`frontend`, `backend`, `database`, `testing`) matching the block's changed files, skips rule IDs already verified by `run-checks.py`, and inspects the **actual diff** in two passes (`[issue]` first, `[style]` second).
 
-**Await** all subagent results before continuing. (If the host has no subagent tool, run `bmo-block-reviewer` sequentially per block inline.)
+3. **Diff simplifier (`> 150` production LOC trigger):** Measure the unit's uncommitted production LOC via `git -C "$WORKTREE_PATH" diff --numstat` plus untracked production files (same exclusions as `3d`). When `> 150` production LOC, spawn **one** read-only subagent in parallel with step 2 using [references/diff-simplifier-subagent.md](references/diff-simplifier-subagent.md) (runs [`bmo-diff-simplifier`](../bmo-diff-simplifier/SKILL.md)). Skip when `≤ 150`.
 
-**Done for 3b:** `run-checks.py` exited `0` (or explicit `unavailable` fallback recorded); every digest block has a reviewer verdict with `Catalog:` populated.
+**Await** all subagent results before continuing. (If the host has no subagent tool, run `bmo-block-reviewer` and, when triggered, `bmo-diff-simplifier` sequentially inline.)
 
-### 3c — Apply review fixes
+**Done for 3b:** `run-checks.py` exited `0` (or explicit `unavailable` fallback recorded); every digest block has a reviewer verdict with `Catalog:` populated; and `bmo-diff-simplifier` returned a cut plan or `lean` verdict whenever production LOC exceeded `150`.
+
+### 3c — Apply review fixes & feasible simplifications
 
 1. Merge findings from all block reviewers, prioritizing `[issue]` findings before `[style]` findings.
-2. **Fix** every `[issue]` and actionable `[style]` finding in the orchestrator, same unit scope, only under `WORKTREE_PATH`. Keep fixes proportional—prefer local edits over adding large new helper modules or fallback frameworks.
-3. Re-run the **narrowest verification** from the plan/deliver step if fixes touched behavior.
-4. If a reviewer reported **no issues**, note it and continue.
+2. **Feasibility-check simplifications (when `bmo-diff-simplifier` ran):** Verify each proposed cut against upstream/sibling source, typecheck/lint rules, and accessibility/visual constraints. Adopt `low`-fragility cuts; adopt `medium`-fragility cuts only when verified against repo tests/lint without private-internal coupling; reject `high`-fragility cuts with a one-line reason.
+3. **Apply** every `[issue]` fix, actionable `[style]` fix, and accepted simplification in the orchestrator, same unit scope, only under `WORKTREE_PATH`. Keep fixes proportional—prefer local edits over adding new helper modules or fallback frameworks.
+4. Re-run the **narrowest verification** from the plan/deliver step when edits touched behavior or structure.
 
-Do **not** commit before fixes are applied.
-
-**Done for 3c:** Every `[issue]` and actionable `[style]` finding is fixed or explicitly deferred with a reason; fixes landed only under `WORKTREE_PATH`; verification re-ran if behavior changed.
+**Done for 3c:** Every `[issue]` and actionable `[style]` finding is fixed or deferred with a reason; every `bmo-diff-simplifier` cut is applied or rejected with a verified reason; edits landed only under `WORKTREE_PATH`; verification re-ran when behavior or structure changed.
 
 ### 3d — Commit unit (`bmo-commit`)
 

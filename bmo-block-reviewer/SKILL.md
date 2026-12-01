@@ -25,7 +25,7 @@ This skill covers a delivery-digest block, a PR-fix slice, or a domain slice of 
    - **Database** ([`references/database.md`](references/database.md)) — SQL or document-store queries, repositories/stores, data converters, DB transactions, schema constraints, migrations.
    - **Testing** ([`references/testing.md`](references/testing.md)) — Unit, component, and integration specs (`*.test.*`, `*.spec.*`), fixtures, spies/mocks, test harnesses.
 4. **Pass 1 — Strict issues (`[issue]`):** Check remaining (non-`Checked rules`) **Core → Strict issues** and each loaded domain's **Strict issues** section first. Trace failure paths, boundary validation, status codes, resource locks, and whether tests can pass when production is broken.
-5. **Pass 2 — Style & conventions (`[style]`):** Check remaining (non-`Checked rules`) **Core → Style & conventions** and each loaded domain's **Style & conventions** section second. Skip generic security hunts, invented edge cases, and long summaries.
+5. **Pass 2 — Style & conventions (`[style]`):** Check remaining (non-`Checked rules`) **Core → Style & conventions** and each loaded domain's **Style & conventions** section second. Recommend minimal local edits or existing framework/platform built-ins; cite only catalog rules triggered by this diff.
 
 **Done:** Deterministic scan ran (or explicit prose fallback recorded); every domain file matching the changed paths was read; Pass 1 (`[issue]`) was evaluated before Pass 2 (`[style]`); every triggered rule cites its `[rule-id]`.
 
