@@ -18,28 +18,29 @@ Give the reviewer what the diff cannot: why the change exists, any rejected alte
 
 ## 1. Inspect branch, commits, and slice size
 
-1. Fetch refs and inspect history, open PRs, and diff stats (`<base>` defaults to `main` or the repo default; for stacked slices, `<base>` is the parent branch):
+1. Fetch refs, check remote divergence, and inspect history, open PRs, and diff stats (`<base>` defaults to `main` or the repo default; for stacked slices, `<base>` is the parent branch; resolve `<base_ref>` to `origin/<base>` when remote `<base>` exists, else local `<base>`):
 
    ```bash
-   git fetch origin <base>
-   git --no-pager log origin/<base>..HEAD
-   git --no-pager diff --stat origin/<base>...HEAD
+   git fetch origin <base> 2>/dev/null || true
+   git fetch origin <branch> 2>/dev/null || true
+   git --no-pager log <base_ref>..HEAD
+   git --no-pager diff --stat <base_ref>...HEAD
    gh pr list --head <branch> --base <base> --state open
    ```
 
+   When `origin/<branch>` exists, verify `git merge-base --is-ancestor origin/<branch> HEAD`; on divergence, stop early and report so the user can reconcile before checks or edits.
 2. Read commit bodies before the diff for motivation, then verify every claim against the code (including deleted lines when fixing a bug).
-3. **Slice size (hard cap 400 production LOC):** Compute production LOC via `git --no-pager diff --numstat origin/<base>...HEAD` (excluding tests, lockfiles, snapshots, SVGs, and generated code), keeping tests in the same PR as the code they verify. Target ~100–200 production LOC. Whenever **any** PR slice (standalone or stacked) exceeds **400 production LOC** without explicit user approval, **stop before publishing**, show the per-file LOC breakdown, and ask the user whether to split via [`bmo-stack-prs`](../bmo-stack-prs/SKILL.md) or approve the oversized PR (if approved, record why in one bullet under `## Decisions`).
+3. **Slice size (hard cap 400 production LOC):** Compute production LOC via `git --no-pager diff --numstat <base_ref>...HEAD` (excluding tests, lockfiles, snapshots, SVGs, and generated code), keeping tests in the same PR as the code they verify. Target ~100–200 production LOC. Whenever **any** PR slice (standalone or stacked) exceeds **400 production LOC** without explicit user approval, **stop before publishing**, show the per-file LOC breakdown, and ask the user whether to split via [`bmo-stack-prs`](../bmo-stack-prs/SKILL.md) or approve the oversized PR (if approved, record why in one bullet under `## Decisions`).
 
-**Done:** Commit history, diff, production LOC count (≤ 400 or user-approved), and open PRs are checked; every claim planned for the body is verified in code.
+**Done:** Remote divergence is ruled out; commit history, diff, production LOC count (≤ 400 or user-approved), and open PRs are checked; every claim planned for the body is verified in code.
 
 ---
 
-## 2. Run pre-PR checks and push
+## 2. Run pre-PR checks
 
-1. Run the repository's `lint`, `typecheck`, and `test` commands on the committed `HEAD` per [`../hooks/pr-checks.md`](../hooks/pr-checks.md) until every present family exits `0`.
-2. Push the branch when remote is missing or behind: `git push -u origin <branch>`. On a non-fast-forward rejection, stop and report so the user can reconcile.
+Run the repository's `lint`, `typecheck`, and `test` commands on the committed `HEAD` per [`../hooks/pr-checks.md`](../hooks/pr-checks.md) until every present family exits `0` (skip only if every required check family already passed on this exact committed `HEAD` with a clean working tree).
 
-**Done:** All discovered check families exited `0` on the committed `HEAD`, and `<branch>` is pushed.
+**Done:** All discovered check families exited `0` on the committed `HEAD`.
 
 ---
 
@@ -58,7 +59,7 @@ Give the reviewer what the diff cannot: why the change exists, any rejected alte
 
 **Title gate first.** Find the check that validates PR titles or commit headers: a PR-title workflow (`.github/workflows/*title*`, or any workflow running commitlint or a semantic-PR action) and its config (`.commitlintrc*`, `commitlint.config.*`, `"commitlint"` in `package.json`). Its rules (allowed types, scope format, subject case, maximum header length) are hard constraints over every source below: on squash-merge repos the PR title becomes the commit on `<base>`, so a failing title blocks CI and release tooling.
 
-Within those constraints, match repository convention in order: (1) explicit user request, (2) repo docs or PR workflows (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`, `.github/workflows/`), (3) dominant pattern in `git log -n 20 origin/<base> --oneline`, (4) Conventional Commits (`<type>(<optional-scope>): <subject>`, subject starting lower-case). Use imperative present tense, ≤ 72 characters (or the gate's lower maximum), no trailing period. Reuse a single commit's subject when it states the outcome and passes the gate. When a user-supplied title lacks a valid type prefix, prepend the type that matches the diff.
+Within those constraints, match repository convention in order: (1) explicit user request, (2) repo docs or PR workflows (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`, `.github/workflows/`), (3) dominant pattern in `git log -n 20 <base_ref> --oneline`, (4) Conventional Commits (`<type>(<optional-scope>): <subject>`, subject starting lower-case). Use imperative present tense, ≤ 72 characters (or the gate's lower maximum), no trailing period. Reuse a single commit's subject when it states the outcome and passes the gate. When a user-supplied title lacks a valid type prefix, prepend the type that matches the diff.
 
 **Done for the title:** Every rule found in the title gate is checked against the final title (type in the allowed list, subject case, length, no trailing period), or no gate exists.
 
@@ -103,25 +104,29 @@ Within those constraints, match repository convention in order: (1) explicit use
    - **Verification:** Keep text-only proof (unit tests, assertion counts, or a `Skipped` line when capture tooling was unavailable) to 1–2 short lines inside `More details`; omit `**Before:**` on net-new additions.
    - Omit raw shell command invocations, CLI flags, exit-code logs, file-by-file walkthroughs, and `N/A` placeholder sections.
    - Keep prose direct and free of tool-marketing footers.
-   - When updating an open PR after new commits, re-run Step 2, refresh any stale lines, and add a brief `Updates:` line only when scope changed.
+   - When updating an open PR after new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.
 
 **Done:** Draft title and body file exist in a temporary path outside the repository, scaled shorter than the diff, with any screenshots or recordings at top-level `## Screenshots & recordings` (omitted when absent) and zero raw command dumps.
 
 ---
 
-## 5. Run merge-risk subagent (`bmo-merge-risk`)
+## 5. Run merge-risk subagent and resolve pre-publish fixes
 
-1. Spawn **one read-only subagent** using the host's subagent tool with the prompt in [`references/merge-risk-subagent.md`](references/merge-risk-subagent.md), supplying `SKILLS_DIR`, `GIT_ROOT`, `<base>`, `<head>`, the draft title and body (including `## Verification` and `## Screenshots & recordings` when present), and any source issue or plan link. (If the host has no subagent tool, execute [`../bmo-merge-risk/SKILL.md`](../bmo-merge-risk/SKILL.md) inline.)
-2. If the subagent flags an `Alignment` gap caused by a missing assumption or inaccurate sentence in the draft body, fix the draft body and update `Alignment` accordingly.
-3. Paste the subagent's returned `**Merge risk: ...**` block verbatim under `## Merge risk` in the temporary body file.
+1. Spawn one read-only subagent via [`references/merge-risk-subagent.md`](references/merge-risk-subagent.md) (`Pass: initial`, supplying `SKILLS_DIR`, `GIT_ROOT`, `<base_ref>`, `<head>`, draft title/body, and any source issue/plan; inline fallback follows both it and [`../bmo-merge-risk/SKILL.md`](../bmo-merge-risk/SKILL.md)). If `### Pre-publish fixes` is `None`, strip that section, embed `**Merge risk: ...**` verbatim under `## Merge risk`, and go to Step 6.
+2. Otherwise run **at most one fix pass** across items preserving intended scope and ≤ 400 production LOC (document intentional choices under `## Decisions`; leave out-of-scope or over-cap items for the reviewer):
+   - **`[body]`:** Update `<temp-path>` (bypasses code review, commit, and checks).
+   - **`[evidence]`** (skip when Step 3 recorded `Skipped`): Run Step 3 and update `<temp-path>` (bypasses code review, commit, and checks).
+   - **`[code]`:** Verify empty index (`git diff --cached --stat`) and clean target files (else stop and ask); edit in `GIT_ROOT` and narrow-verify; explicitly authorize and stage exact fix paths (`git add <paths>`); run `python3 "<SKILLS_DIR>/bmo-block-reviewer/checks/run-checks.py" --repo "<GIT_ROOT>" --staged` until exit `0` (record `unavailable` on exit `2`); spawn 1 read-only `bmo-block-reviewer` subagent per [`references/fix-reviewer-subagent.md`](references/fix-reviewer-subagent.md), apply `[issue]` and actionable `[style]` fixes once, re-stage exact paths, re-run `run-checks.py --staged` until exit `0` (when available), and narrow-verify; re-check ≤ 400 production LOC across committed + staged (`git diff --cached --numstat $(git merge-base <base_ref> HEAD)`) if prod files changed (stop and ask if over); create a **new commit** via [`../bmo-commit/SKILL.md`](../bmo-commit/SKILL.md) (never `--amend`); re-run full Step 2 checks on the new `HEAD` for both create and edit (stop without pushing/publishing if red); re-run Step 3 (`--side after` for `bmo-record-evidence`) if observable behavior changed; refresh affected `<temp-path>` lines.
+3. Spawn **one** final read-only subagent (`Pass: final`) on the updated `HEAD` and `<temp-path>`, embed its returned `**Merge risk: ...**` block verbatim under `## Merge risk`, and stop fixing regardless of remaining `👀`/`⚠️` verdicts.
 
-**Done:** Temporary body file embeds the complete 5-category `bmo-merge-risk` output from the subagent.
+**Done:** `<temp-path>` embeds only verbatim `**Merge risk: ...**` (zero `### Pre-publish fixes` text); ≤ 1 fix pass ran; any `[code]` fix passed `run-checks.py --staged`, 1 `bmo-block-reviewer` pass, and a green Step 2 run on a clean `HEAD` (≤ 400 production LOC or approved) matching the final scored diff.
 
 ---
 
-## 6. Publish on GitHub
+## 6. Push and publish on GitHub
 
-Open PRs **ready for review** by default (pass `--draft` only when the user explicitly asks for a draft):
+1. **Push first** (required before `gh pr create`, `gh pr edit`, and the `gh`-unavailable fallback): push `<branch>` when remote is missing or behind: `git push -u origin <branch>`. On a non-fast-forward rejection, stop and report so the user can reconcile.
+2. **Open PRs ready for review by default** (pass `--draft` only when the user explicitly asks for a draft):
 
 ```bash
 gh pr create --base <base> --head <branch> \
@@ -140,6 +145,6 @@ gh pr edit <n> --body-file <temp-path> --add-assignee @me
 
 Include `--title "<Title>"` if scope changed. If `gh pr edit` fails on deprecated GraphQL fields, patch via REST: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<temp-path>`.
 
-**Fallback when `gh` is unavailable or unauthenticated:** Ask the user to run `gh auth login` and write the draft + compare URL (`https://github.com/<org>/<repo>/compare/<base>...<branch>?expand=1`) to a scratch file.
+**Fallback when `gh` is unavailable or unauthenticated:** Push `<branch>` in step 1 first, then ask the user to run `gh auth login` and write the draft + compare URL (`https://github.com/<org>/<repo>/compare/<base>...<branch>?expand=1`) to a scratch file.
 
-**Done:** PR is open (or updated) on GitHub with the embedded merge-risk block, `<temp-path>` is deleted, and the canonical PR URL is printed.
+**Done:** `<branch>` is pushed, PR is open (or updated) on GitHub with the embedded merge-risk block, `<temp-path>` is deleted, and the canonical PR URL is printed.
