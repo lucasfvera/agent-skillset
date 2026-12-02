@@ -11,7 +11,7 @@ Start at planning. Do not run `bmo-triage` or stop because the work looks medium
 
 When invoking child skills, **read their `SKILL.md` first** from the sibling directory (`../<name>/SKILL.md`) and follow them, except where this builder **overrides** pacing (autopilot `continue` between units; see [Overrides](#overrides-to-child-skills)).
 
-**Input:** `$ARGUMENTS` is the work to build: a feature or bug in the user's words, a spec, an existing `.plan.md` path, or a handoff from `bmo-issue-pipeline` (identifier, title, type, AC, repos, gaps). If missing, ask once for the work, then stop until provided.
+**Input:** `$ARGUMENTS` is the work to build: a feature or bug in the user's words, a spec, an existing `.plan.md` path, or a handoff from `bmo-issue-pipeline` (identifier, title, type, AC, repos, gaps). If missing, ask once for the work, then stop until provided. When this builder runs inside a subagent, the brief supplies the work and the environment (paths, branch names, gh setup, attribution); verification and evidence follow this builder's phases, even when the brief offers its own fallback.
 
 ---
 
@@ -243,11 +243,11 @@ After 4b is green:
    - **Single-unit repo (`1` unit):** Run `bmo-pr` on `$BRANCH` in `WORKTREE_PATH` (it owns evidence, draft, merge-risk + reviewed pre-publish fixes, push, and ready-for-review PR creation).
    - **Multi-unit repo (`2+` units — stacked by default):** If Phase 4a/4b added a fix commit on the tip that belongs to an earlier slice, rebase the stack with `git rebase --update-refs` (see [`bmo-git-stack-update-refs-push`](../bmo-git-stack-update-refs-push/SKILL.md)) first, then run `bmo-stack-prs` from the stack tip (`${BRANCH}-u<k>`) in `WORKTREE_PATH` (it owns per-slice evidence, drafts, merge-risk + reviewed pre-publish fixes, push, and bottom-up PR creation).
 3. **Builder overrides on every PR:** Keep `GIT_ROOT` = `WORKTREE_PATH` (authorizing path-scoped `git add <exact-fix-paths>` + `bmo-commit` for any `bmo-pr` Step 5 `[code]` fix); feed real trade-offs from each unit's `## Review digest` into `## Decisions`; append `Refs [IDENTIFIER]` (or `Closes #<n>` on the final slice when appropriate) only when the identifier came from an issue tracker; **label `agent-built`** when the repo has that exact label (`gh label list --search agent-built`: `--label agent-built` on create, `--add-label agent-built` on update; otherwise open without the flag and record `agent-built label not in repo` on the 4d **PRs** line—leave label creation to maintainers).
-4. Record all PR URLs per repo in run context.
+4. Record each PR's URL and its evidence result per repo in run context.
 
 If a Step 5 post-fix check, push, or `gh` fails for a repo, stop without pushing or opening that PR and report it in the 4d summary. Do not fail silently.
 
-**Done for 4c:** Every affected repo has its PR URL(s) (single or stacked) or a recorded failure reason. Every pushed `HEAD` is green on `pr-checks.md` (4b unchanged or re-verified in 4c after a Step 5 fix).
+**Done for 4c:** Every affected repo has its PR URL(s) (single or stacked) or a recorded failure reason. Every PR has an evidence result from `bmo-pr` Step 3: recorded with before/after counts, a `Skipped` or `Blocked` line naming the preflight line, or nothing observable with the reason. Every pushed `HEAD` is green on `pr-checks.md` (4b unchanged or re-verified in 4c after a Step 5 fix).
 
 ### 4d — Summary
 
@@ -264,6 +264,7 @@ Output:
 **Units delivered:** U1 … Un
 **Commits:** [hash + subject per repo, including any 4c fix commit]
 **PRs:** [repo → url, or "failed: …"]
+**Evidence:** [PR → recorded (before/after counts) | Skipped or Blocked — <preflight line>, plus the command the user runs | nothing observable — <why>]
 
 ## Problem
 [Bug: what was broken and why. Non-bug: what was missing / requested.]
