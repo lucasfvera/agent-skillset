@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Review the changed files in two ordered passes: **Pass 1 (`[issue]`)** catches correctness, contract, security, performance, and false-test defects; **Pass 2 (`[style]`)** aligns structure, conventions, and readability to the author's style without crowding out strict issues.
 
-This skill covers a delivery-digest block, a PR-fix slice, or a domain slice of a branch diff. Parent skills (`bmo-builder`, `bmo-respond-pr-review`) own subagent orchestration.
+This skill covers a delivery-digest block, a PR-fix slice, or a domain slice of a branch diff. Parent skills (`bmo-builder`, `bmo-pr`, `bmo-respond-pr-review`) own subagent orchestration.
 
 ## Review procedure
 
@@ -40,6 +40,7 @@ Apply on every diff during Pass 1.
 - **[strict-equality]** Compare values with strict equality (`===`, `!==`) so type coercion never masks `null`, `undefined`, or numeric mismatches.
 - **[object-hasown-for-dictionary-lookups]** Look up dynamic keys in plain-object dictionaries with `Object.hasOwn(map, key)` after trimming candidate keys rather than using `in`, which matches inherited `Object.prototype` properties like `'constructor'` or `'toString'`.
 - **[explicit-error-classification-and-redaction]** Match explicit error codes when branching on domain failures (preserving valid `0` status codes and never treating `!errorCode` as a domain match), unify redaction key lists across string and object sanitizers, and anchor stack-trace regexes on line/column markers.
+- **[no-swallowed-errors]** Propagate, surface, or log failures on critical paths instead of swallowing exceptions or returning silent empty or default fallbacks unless the plan or contract explicitly calls for degraded fallback.
 - **[use-decimal-helpers]** Compute money, rate, and FX math through shared decimal helpers rather than native floating-point division or multiplication.
 - **[log-presence-not-secrets]** Log boolean presence flags (`Boolean(secret)`) for credentials and tokens; never log secret values.
 - **[no-empty-string-as-undefined]** Validate required strings before helper calls and treat only `undefined` as omitted; never coerce `""` to `undefined` via truthiness (`val || undefined`).

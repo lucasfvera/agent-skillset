@@ -33,10 +33,10 @@ Apply this skill when opening **multiple PRs** where each PR targets the **previ
 |--------|------|
 | **Ordered stack branches** | From §1 discovery along `ROOT..TIP`, or the explicit list. |
 | **Planned PR slices** | Consecutive pairs `(base_i, head_i)` from default branch through the tip. |
-| **Branches to push** | Every branch name that appears as a **stack head** (`head_i`) where **either** `origin/<name>` does not exist **or** `git rev-parse <name> != git rev-parse origin/<name>` (local tip differs from remote). This keeps the remote chain consistent for downstream PRs without the user naming branches. |
+| **Branches to push** | Computed **after §5** (so §5 fix commits are included): every stack head (`head_i`) where `origin/<name>` does not exist **or** `git rev-parse <name> != git rev-parse origin/<name>`. This keeps the remote chain consistent for downstream PRs without the user naming branches. |
 | **PRs to create** | Only **gaps** from §3 (no open PR for `head_i`, or open PR with wrong base—see confirmation). |
 
-Then execute §2 → §3 → push the computed push-set → §5–§6 for gap heads only.
+Then execute §2 → §3 → §4 (checks) → §5 (draft, merge risk, and pre-publish fixes for gap heads) → §6 (recompute push-set, push, and `gh pr create` bottom-up).
 
 **When to confirm with the user (stop automation until resolved):**
 
@@ -46,7 +46,7 @@ Then execute §2 → §3 → push the computed push-set → §5–§6 for gap he
 - **Diverged branch** (local and `origin/<name>` both have unique commits, not fast-forward) — do not `--force` push; ask how to reconcile.
 - **Ambiguous tip** — e.g. current branch not on the intended line, or discovery includes branches the user did not expect: show the **computed ordered list** and one-line rationale (tips on `ROOT..TIP`); ask only if something is off or unusually broad.
 
-**When not to ask:** If §2 passes, §3 is only satisfied rows + plain gaps, and push-set is straightforward, **proceed** with push + `gh pr create` for gaps and report what happened.
+**When not to ask:** If §2 passes and §3 is only satisfied rows + plain gaps with no diverged remotes, **proceed** through §4–§6 for gaps and report what happened.
 
 ## 1. Define the stack (history-first)
 
@@ -102,51 +102,49 @@ gh pr list --state open --limit 200 --json number,url,baseRefName,headRefName
 |-----------|--------|
 | Open PR exists with `headRefName == head_i` **and** `baseRefName == base_i` | **Satisfied.** Do not create a duplicate. Optionally mention PR number/URL in the summary. |
 | Open PR exists for `head_i` but `baseRefName != base_i` | **Mismatch.** Stop creating for that head; report the conflict (wrong base vs stacked expectation). Suggest fixing with `gh pr edit <n> --base <base_i>` after user confirms, or ask how to proceed—do not open a second PR for the same head. |
-| No open PR for `head_i` | **Gap.** This slice needs push (§4), then body/title (§5), then `gh pr create` (§6). |
+| No open PR for `head_i` | **Gap.** This slice needs checks (§4), draft/evidence/merge-risk (§5), then push + `gh pr create` (§6). |
 
 **Merged-only or absent:** If there is **no open** PR for `head_i`, treat the slice as **missing** and create it (unless the user said “do not recreate closed PRs”). Do not assume an old merged PR means the branch is “done” for a new stacking run—only **open** PRs satisfy the stack for automation.
 
 **Summary for the user:** List (a) slices already satisfied on GitHub, (b) slices with base mismatch, (c) branches that still need **push**, (d) slices that need **PR create**. This is the answer to “what already exists vs what we need to do.”
 
-## 4. Verify pre-PR checks and push branches (automatic set)
+## 4. Verify pre-PR checks
 
-Before pushing and calling `gh pr create`, ensure the repository's `lint`, `typecheck`, and `test` checks are green on the committed stack tip per [`../hooks/pr-checks.md`](../hooks/pr-checks.md) (skip re-running only if `bmo-builder` Phase 4b just passed on this exact `HEAD`).
+Ensure the repository's `lint`, `typecheck`, and `test` checks are green on the committed stack tip (`TIP`) per [`../hooks/pr-checks.md`](../hooks/pr-checks.md) (skip re-running only if `bmo-builder` Phase 4b just passed on this exact `HEAD`). Defer pushing to §6 until §5 merge-risk fixes settle.
 
-Use the **push set** from **Minimum input and automation** (every stack `head_i` where local ref differs from `origin/<head_i>` or remote branch missing). Do **not** wait for the user to name these branches.
+## 5. Draft, assess merge risk, and resolve pre-publish fixes
 
-For each branch in that set:
+Follow [`bmo-pr/SKILL.md`](../bmo-pr/SKILL.md) (`## 1` LOC cap, `## 3`, `## 4`, and `## 5`) as the single source of truth for every gap slice, with these stack-specific rules:
 
-```bash
-git push -u origin "<branch>"
-```
+1. **Slice diff range & stack line:** Scope each slice strictly to `<base_i>...<head_i>`, using `origin/<default>` for slice 1 and local `<head_{i-1}>` for `i > 1` (parent slices may still be unpushed). Place `Part i of k — depends on #<prev>.` (or `Part 1 of k.`) below the what/why opening; after creating a child PR, append `Followed by #<child>.` to the parent body when useful.
+2. **Initial merge risk (parallel):** Spawn one read-only subagent per gap slice in parallel using [`../bmo-pr/references/merge-risk-subagent.md`](../bmo-pr/references/merge-risk-subagent.md) (`Pass: initial`) against `<base_i>...<head_i>`.
+3. **Pre-publish fixes (max 1 pass per `bmo-pr` Step 5):**
+   - `[body]` and `[evidence]` fixes apply to any gap slice.
+   - Apply `[code]` fixes **bottom-up** only on gap slices with no already-pushed downstream branch (`origin/<head_j>` absent for all `j > i`): `git checkout <head_i>`, run the `bmo-pr` Step 5 `[code]` reviewed-fix gate (`run-checks.py --staged` + 1 `bmo-block-reviewer` subagent + `bmo-commit`) in-place on `<head_i>`, then `git checkout <TIP> && git rebase --update-refs <head_i>` (on rebase conflict, run `git rebase --abort`, stop, and ask the user). Leave `[code]` findings on slices with pushed downstream branches in the report (or stop and ask before rewriting remote history via [`bmo-git-stack-update-refs-push`](../bmo-git-stack-update-refs-push/SKILL.md)).
+4. **Post-fix verification & final merge risk:** After any `[code]` fix, stay on `<TIP>`, re-run full [`../hooks/pr-checks.md`](../hooks/pr-checks.md) ignoring any prior `4b` skip (stop without pushing/publishing if red), re-run `bmo-pr` Step 3 on slices with changed observable behavior, and refresh affected drafts. Then run `Pass: final` on every gap slice whose body, evidence, or code changed (including any rebased downstream slice whose diff changed).
 
-If local is **strictly ahead** (fast-forward), push is safe. If **not** fast-forward (diverged), stop and follow the diverged rule in **When to confirm**.
+**Done:** Every gap slice has a temporary body file with its stack line, any required evidence, and its verbatim final `**Merge risk: ...**` block (zero `### Pre-publish fixes` text); `<TIP>` is checked out and green on `pr-checks.md`.
 
-Do **not** use `--force` unless the user explicitly requests it.
+## 6. Push branches and create PRs (gaps only)
 
-**Incremental example:** Stack is `main <- feat-1 <- feat-2 <- feat-3`. Open PRs already exist for `feat-1` and `feat-2` with matching bases. **Create:** only `feat-3` (gap). **Push:** any of `feat-1`, `feat-2`, `feat-3` whose local SHA differs from `origin/<name>` (e.g. new work on `feat-3` only → usually push just `feat-3`).
+1. **Recompute and push the push-set (after §5):** Recompute every stack `head_i` whose local SHA differs from `origin/<head_i>` or lacks a remote branch (do **not** wait for the user to name these branches), and push each fast-forward ref:
 
-## 5. Draft titles, bodies, and merge-risk reports
+   ```bash
+   git push -u origin "<branch>"
+   ```
 
-Follow [`bmo-pr/SKILL.md`](../bmo-pr/SKILL.md) (`## 3`, `## 4`, and `## 5`) as the single source of truth for every gap slice:
+   If any branch is not fast-forward (diverged), stop and follow **When to confirm**. Do **not** use `--force` unless the user explicitly requests it.
 
-1. **Scope:** Each slice stays self-contained (~100–200 production LOC target, 400 production LOC hard cap per `bmo-pr` Step 1, with its tests included in the same PR) and describes only its own diff (`<base_i>...<head_i>`).
-2. **Stack line:** Place one line below the what/why opening: `Part i of k — depends on #<prev>.` (or `Part 1 of k.` for slice 1). After creating a child PR, append `Followed by #<child>.` to the parent body when useful.
-3. **Evidence:** Apply `bmo-pr` step 3 to each slice.
-4. **Merge risk (one read-only subagent per gap slice):** Spawn one parallel read-only subagent per gap slice using [`../bmo-pr/references/merge-risk-subagent.md`](../bmo-pr/references/merge-risk-subagent.md) (which runs [`../bmo-merge-risk/SKILL.md`](../bmo-merge-risk/SKILL.md) against `<base_i>...<head_i>`) and embed each returned block under `## Merge risk` before calling `gh pr create`.
+   **Incremental example:** Stack is `main <- feat-1 <- feat-2 <- feat-3`. Open PRs already exist for `feat-1` and `feat-2` with matching bases. **Create:** only `feat-3` (gap). **Push:** any of `feat-1`, `feat-2`, `feat-3` whose local SHA differs from `origin/<name>` after §5 (e.g. new work on `feat-3` only → push just `feat-3`).
 
-**Done:** Every gap slice has a concise temporary body file with its one-line stack link, `## Verification` (and top-level `## Screenshots & recordings` when visual media exists), and embedded `bmo-merge-risk` subagent report.
+2. **Create PRs bottom-up (gaps only):** In bottom-up stack order (so parent PR numbers exist before child bodies reference them), run **`gh pr create` only for slices marked as gaps** in §3, ready for review by default (pass `--draft` only when requested):
 
-## 6. Create PRs with GitHub CLI (gaps only)
+   ```bash
+   gh pr create --base <base> --head <head> --title "<Title>" --body-file <file> --assignee @me
+   ```
 
-In bottom-up stack order (so parent PR numbers exist before child bodies reference them), run **`gh pr create` only for slices marked as gaps** in §3, ready for review by default (pass `--draft` only when requested):
-
-```bash
-gh pr create --base <base> --head <head> --title "<Title>" --body-file <file> --assignee @me
-```
-
-- PR1: `--base main` (or repo default).
-- Later PRs: `--base` = previous branch name **as it exists on the remote**.
+   - PR1: `--base main` (or repo default).
+   - Later PRs: `--base` = previous branch name **as it exists on the remote**.
 
 **Assignee:** Use the user’s GitHub login (e.g. from `gh auth status`) unless they specify another.
 
