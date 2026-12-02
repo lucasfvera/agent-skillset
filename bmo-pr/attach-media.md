@@ -19,7 +19,7 @@ When neither is available, write `- **Screenshots/Recording:** Skipped — no PR
 
 Place all attached screenshots and videos under top-level `## Screenshots & recordings` (outside `More details`, at the same heading level as `## Merge risk`):
 
-- **Path A:** In the body file, refer to each local file by its path. Images use `![before](<path>.png)`. A video goes on its own line as the bare path. Pass one `--attach "<path>"` per file to `gh pr create` or `gh pr edit`, and `gh` swaps each path for its `user-attachments` URL.
+- **Path A:** In the body file, refer to each local file with image syntax: `![before](<path>.png)` for a still, and `![before](<path>.mp4)` for a video, with a blank line above and below the video so it is a paragraph of its own. Pass one `--attach "<path>"` per file to `gh pr create` or `gh pr edit`. `gh` rewrites each reference to its `user-attachments` URL, and a video alone in its paragraph becomes the bare URL that GitHub plays. A file the body doesn't reference this way is appended after the footer instead, and its local path stays in the body.
 - **Path B:** Run `gh image "<path>"` for each file. Paste the Markdown it returns into the body before you publish.
 
 Use a table for before/after stills: `| Before | After |`.
@@ -28,4 +28,4 @@ Use a table for before/after stills: `| Before | After |`.
 
 Run `gh pr view <n> --json body -q .body`.
 
-**Done:** Every piece of media in the body is a `user-attachments` URL, and no local path is left. When a video upload didn't produce a URL, delete that line, keep the stills, and add `Video not attached — upload path rejected it`.
+**Done:** Every piece of media in the body is a `user-attachments` URL in its place under `## Screenshots & recordings`: no local path is left (no `.png`, `.mp4`, `.webm` or `.mov` path), and nothing follows the footer. When a video upload didn't produce a URL, delete that line, keep the stills, and add `Video not attached — upload path rejected it`.
