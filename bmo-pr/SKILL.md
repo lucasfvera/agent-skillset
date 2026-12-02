@@ -49,7 +49,7 @@ Run the repository's `lint`, `typecheck`, and `test` commands on the committed `
 - **Observable behavior:** the change alters something a person can see by running the system, such as a page, copy, a request's response, stored data, CLI output, or logs. A server-only change counts too (a refused request, a row written or not). Read [`../bmo-record-evidence/SKILL.md`](../bmo-record-evidence/SKILL.md) and follow it from step 1. It records before/after video, stills, and assertions, then uploads media through [`attach-media.md`](attach-media.md).
 - **Nothing observable:** for example docs, types only, or test-only changes. Put short behavior or test proof under `## Verification` in Step 4.
 
-**Done:** Media is attached per `attach-media.md` for `## Screenshots & recordings`, or `## Verification` has the `Skipped` or `Blocked` line `bmo-record-evidence` wrote, or the change has nothing observable and goes straight to Step 4.
+**Done:** Media is ready per `attach-media.md` for `## Screenshots & recordings` (uploaded via Path B, or referenced for Step 6 `--attach` via Path A), or `## Verification` has the `Skipped` or `Blocked` line `bmo-record-evidence` wrote, or the change has nothing observable and goes straight to Step 4.
 
 ---
 
@@ -85,7 +85,7 @@ Within those constraints, match repository convention in order: (1) explicit use
 
    ## Verification
    - **Before:** <prior observed output or failing behavior>
-   - **After:** <assertion counts from Step 3, or its `Skipped`/`Blocked` line; unit-test proof only when Step 3 found nothing observable>
+   - **After:** <assertion counts from Step 3 (or replace Before/After with Step 3's `Skipped`/`Blocked` line); unit-test proof only when Step 3 found nothing observable>
 
    </details>
 
@@ -98,7 +98,7 @@ Within those constraints, match repository convention in order: (1) explicit use
    ```
 
 3. **Pruning rules:**
-   - **Screenshots & recordings:** Place every screen recording and screenshot at the top level under `## Screenshots & recordings` (outside `More details`, at the same heading level as `## Merge risk`). Omit the entire `## Screenshots & recordings` section when the PR has no screen recordings or screenshots (including when capture was `Skipped`).
+   - **Screenshots & recordings:** Place every screen recording and screenshot at the top level under `## Screenshots & recordings` (outside `More details`, at the same heading level as `## Merge risk`). Omit the entire `## Screenshots & recordings` section when the PR has no screen recordings or screenshots (including when capture was `Skipped` or `Blocked`).
    - **Accordion (`More details`):** Leave a blank line after `</summary>` and before `</details>` so GitHub renders Markdown inside it; omit the `<details>` block when none of sketch, `## Decisions`, or `## Verification` apply.
    - **Decisions:** Write plain-English trade-offs only (`Choice over alternative — why`), max 3 short bullets (≤ 20 words each), free of file lists, symbol names, or exit codes. Omit `## Decisions` when no real alternative was rejected.
    - **Verification:** Use what Step 3 produced: the per-side assertion counts, or its `Skipped` or `Blocked` line. Only when Step 3 found nothing observable, write unit-test or behavior proof instead. Keep it to 1–2 short lines inside `More details`; omit `**Before:**` on net-new additions.
@@ -115,7 +115,7 @@ Within those constraints, match repository convention in order: (1) explicit use
 1. Spawn one read-only subagent via [`references/merge-risk-subagent.md`](references/merge-risk-subagent.md) (`Pass: initial`, supplying `SKILLS_DIR`, `GIT_ROOT`, `<base_ref>`, `<head>`, draft title/body, and any source issue/plan; inline fallback follows both it and [`../bmo-merge-risk/SKILL.md`](../bmo-merge-risk/SKILL.md)). If `### Pre-publish fixes` is `None`, strip that section, embed `**Merge risk: ...**` verbatim under `## Merge risk`, and go to Step 6.
 2. Otherwise run **at most one fix pass** across items preserving intended scope and ≤ 400 production LOC (document intentional choices under `## Decisions`; leave out-of-scope or over-cap items for the reviewer):
    - **`[body]`:** Update `<temp-path>` (bypasses code review, commit, and checks).
-   - **`[evidence]`** (skip when Step 3 recorded `Skipped`): Run Step 3 and update `<temp-path>` (bypasses code review, commit, and checks).
+   - **`[evidence]`** (skip when Step 3 recorded `Skipped` or `Blocked`): Run Step 3 and update `<temp-path>` (bypasses code review, commit, and checks).
    - **`[code]`:** Verify empty index (`git diff --cached --stat`) and clean target files (else stop and ask); edit in `GIT_ROOT` and narrow-verify; explicitly authorize and stage exact fix paths (`git add <paths>`); run `python3 "<SKILLS_DIR>/bmo-block-reviewer/checks/run-checks.py" --repo "<GIT_ROOT>" --staged` until exit `0` (record `unavailable` on exit `2`); spawn 1 read-only `bmo-block-reviewer` subagent per [`references/fix-reviewer-subagent.md`](references/fix-reviewer-subagent.md), apply `[issue]` and actionable `[style]` fixes once, re-stage exact paths, re-run `run-checks.py --staged` until exit `0` (when available), and narrow-verify; re-check ≤ 400 production LOC across committed + staged (`git diff --cached --numstat $(git merge-base <base_ref> HEAD)`) if prod files changed (stop and ask if over); create a **new commit** via [`../bmo-commit/SKILL.md`](../bmo-commit/SKILL.md) (never `--amend`); re-run full Step 2 checks on the new `HEAD` for both create and edit (stop without pushing/publishing if red); re-run Step 3 (`--side after` for `bmo-record-evidence`) if observable behavior changed; refresh affected `<temp-path>` lines.
 3. Spawn **one** final read-only subagent (`Pass: final`) on the updated `HEAD` and `<temp-path>`, embed its returned `**Merge risk: ...**` block verbatim under `## Merge risk`, and stop fixing regardless of remaining `👀`/`⚠️` verdicts.
 
@@ -135,7 +135,7 @@ gh pr create --base <base> --head <branch> \
   --body-file <temp-path>
 ```
 
-Add one `--attach "<path>"` per media file when [`attach-media.md`](attach-media.md) chose Path A. Delete `<temp-path>` after publishing and reply with the PR URL.
+When [`attach-media.md`](attach-media.md) chose Path A, pass one `--attach "<path>"` per media file (using the same absolute path referenced in `<temp-path>`) to `gh pr create` or `gh pr edit`. After publishing, complete [`attach-media.md`](attach-media.md) Step 3 (`gh pr view <n> --json body -q .body`) whenever media was attached, delete `<temp-path>`, and reply with the PR URL.
 
 **Update an existing PR:**
 
@@ -143,8 +143,8 @@ Add one `--attach "<path>"` per media file when [`attach-media.md`](attach-media
 gh pr edit <n> --body-file <temp-path> --add-assignee @me
 ```
 
-Include `--title "<Title>"` if scope changed. If `gh pr edit` fails on deprecated GraphQL fields, patch via REST: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<temp-path>`.
+Add one `--attach "<path>"` per media file when Path A applies, and include `--title "<Title>"` if scope changed. If `gh pr edit` fails on deprecated GraphQL fields, patch via REST: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<temp-path>`.
 
 **Fallback when `gh` is unavailable or unauthenticated:** Push `<branch>` in step 1 first, then ask the user to run `gh auth login` and write the draft + compare URL (`https://github.com/<org>/<repo>/compare/<base>...<branch>?expand=1`) to a scratch file.
 
-**Done:** `<branch>` is pushed, PR is open (or updated) on GitHub with the embedded merge-risk block, `<temp-path>` is deleted, and the canonical PR URL is printed.
+**Done:** `<branch>` is pushed, PR is open (or updated) on GitHub with the embedded merge-risk block, `attach-media.md` Step 3 (`gh pr view`) passed whenever media was attached, `<temp-path>` is deleted, and the canonical PR URL is printed.

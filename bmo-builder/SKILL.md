@@ -247,7 +247,7 @@ After 4b is green:
 
 If a Step 5 post-fix check, push, or `gh` fails for a repo, stop without pushing or opening that PR and report it in the 4d summary. Do not fail silently.
 
-**Done for 4c:** Every affected repo has its PR URL(s) (single or stacked) or a recorded failure reason. Every PR has an evidence result from `bmo-pr` Step 3: recorded with before/after counts, a `Skipped` or `Blocked` line naming the preflight line, or nothing observable with the reason. Every pushed `HEAD` is green on `pr-checks.md` (4b unchanged or re-verified in 4c after a Step 5 fix).
+**Done for 4c:** Every affected repo has its PR URL(s) (single or stacked) or a recorded failure reason. Every PR has an evidence result from `bmo-pr` Step 3: recorded with assertion counts or stills, a `Skipped` or `Blocked` line naming the preflight line, or nothing observable with the reason. Every pushed `HEAD` is green on `pr-checks.md` (4b unchanged or re-verified in 4c after a Step 5 fix).
 
 ### 4d — Summary
 
@@ -264,7 +264,7 @@ Output:
 **Units delivered:** U1 … Un
 **Commits:** [hash + subject per repo, including any 4c fix commit]
 **PRs:** [repo → url, or "failed: …"]
-**Evidence:** [PR → recorded (before/after counts) | Skipped or Blocked — <preflight line>, plus the command the user runs | nothing observable — <why>]
+**Evidence:** [PR → recorded (assertion counts or stills) | Skipped or Blocked — <preflight line>, plus user command or install hint when applicable | nothing observable — <why>]
 
 ## Problem
 [Bug: what was broken and why. Non-bug: what was missing / requested.]
