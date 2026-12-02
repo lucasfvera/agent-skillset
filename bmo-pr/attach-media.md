@@ -11,11 +11,13 @@ Use the first one that is available:
 - **Path A — `gh` 2.99.0 or later:** `gh pr create --help | grep -q -- '--attach' && gh auth status`
 - **Path B — `gh image` extension:** `gh extension list | grep -q gh-image && gh auth status`
 
-When neither is available, write `- **Screenshots/Recording:** Skipped — no PR attachment upload path (needs gh 2.99+ or gh-image)` under `## Evidence`. Mention it in the chat summary and stop reading this file.
+When neither is available, write `- **Screenshots/Recording:** Skipped — no PR attachment upload path (needs gh 2.99+ or gh-image)` under `## Verification` (inside `More details`), omit `## Screenshots & recordings`, mention it in the chat summary, and stop reading this file.
 
-**Done:** Path A or Path B is chosen, or a `Skipped` line is in the body.
+**Done:** Path A or Path B is chosen, or a `Skipped` line is in `## Verification`.
 
 ## 2. Embed and upload
+
+Place all attached screenshots and videos under top-level `## Screenshots & recordings` (outside `More details`, at the same heading level as `## Merge risk`):
 
 - **Path A:** In the body file, refer to each local file by its path. Images use `![before](<path>.png)`. A video goes on its own line as the bare path. Pass one `--attach "<path>"` per file to `gh pr create` or `gh pr edit`, and `gh` swaps each path for its `user-attachments` URL.
 - **Path B:** Run `gh image "<path>"` for each file. Paste the Markdown it returns into the body before you publish.

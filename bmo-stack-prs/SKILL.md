@@ -135,7 +135,7 @@ Follow [`bmo-pr/SKILL.md`](../bmo-pr/SKILL.md) (`## 3`, `## 4`, and `## 5`) as t
 3. **Evidence:** Apply `bmo-pr` step 3 to each slice.
 4. **Merge risk (one read-only subagent per gap slice):** Spawn one parallel read-only subagent per gap slice using [`../bmo-pr/references/merge-risk-subagent.md`](../bmo-pr/references/merge-risk-subagent.md) (which runs [`../bmo-merge-risk/SKILL.md`](../bmo-merge-risk/SKILL.md) against `<base_i>...<head_i>`) and embed each returned block under `## Merge risk` before calling `gh pr create`.
 
-**Done:** Every gap slice has a concise temporary body file with its one-line stack link, `## Evidence`, and embedded `bmo-merge-risk` subagent report.
+**Done:** Every gap slice has a concise temporary body file with its one-line stack link, `## Verification` (and top-level `## Screenshots & recordings` when visual media exists), and embedded `bmo-merge-risk` subagent report.
 
 ## 6. Create PRs with GitHub CLI (gaps only)
 

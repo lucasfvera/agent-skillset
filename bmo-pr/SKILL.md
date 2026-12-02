@@ -45,10 +45,10 @@ Give the reviewer what the diff cannot: why the change exists, any rejected alte
 
 ## 3. Record evidence when behavior is observable
 
-- **Observable behavior:** the change alters something a person can see by running the system, such as a page, copy, a request's response, stored data, CLI output, or logs. Read [`../bmo-record-evidence/SKILL.md`](../bmo-record-evidence/SKILL.md) and follow it from step 1. It records before/after video, stills, and assertions, then uploads them through [`attach-media.md`](attach-media.md).
-- **Nothing observable:** for example docs, types only, or test-only changes. Put short behavior or test evidence in Step 4.
+- **Observable behavior:** the change alters something a person can see by running the system, such as a page, copy, a request's response, stored data, CLI output, or logs. Read [`../bmo-record-evidence/SKILL.md`](../bmo-record-evidence/SKILL.md) and follow it from step 1. It records before/after video, stills, and assertions, then uploads media through [`attach-media.md`](attach-media.md).
+- **Nothing observable:** for example docs, types only, or test-only changes. Put short behavior or test proof under `## Verification` in Step 4.
 
-**Done:** The evidence is attached per `attach-media.md`, or `## Evidence` has a `Skipped` line naming what was missing, or the change has nothing observable and goes straight to Step 4.
+**Done:** Media is attached per `attach-media.md` for `## Screenshots & recordings`, or `## Verification` records a `Skipped` line naming what was missing, or the change has nothing observable and goes straight to Step 4.
 
 ---
 
@@ -82,31 +82,36 @@ Within those constraints, match repository convention in order: (1) explicit use
    ## Decisions
    - **<Choice> over <rejected alternative>:** <1 short plain-English reason> (<doc/issue link if any>).
 
-   ## Evidence
-   - **Before:** <prior screenshot, observed output, or failing behavior>
-   - **After:** <new screenshot, observed output, or short verification mechanism such as `unit tests`>
+   ## Verification
+   - **Before:** <prior observed output or failing behavior>
+   - **After:** <new observed output, assertion counts, or short proof such as `Verified with unit tests`>
 
    </details>
+
+   ## Screenshots & recordings
+   <!-- Top-level section (same level as Merge risk). Include ONLY when at least one screen recording or screenshot is attached; omit this entire section otherwise. -->
+   <attached video or | Before | After | screenshot table from attach-media.md>
 
    ## Merge risk
    <output from Step 5>
    ```
 
 3. **Pruning rules:**
-   - **Accordion (`More details`):** Leave a blank line after `</summary>` and before `</details>` so GitHub renders Markdown inside it; omit the `<details>` block if none of sketch, `## Decisions`, or `## Evidence` apply.
+   - **Screenshots & recordings:** Place every screen recording and screenshot at the top level under `## Screenshots & recordings` (outside `More details`, at the same heading level as `## Merge risk`). Omit the entire `## Screenshots & recordings` section when the PR has no screen recordings or screenshots (including when capture was `Skipped`).
+   - **Accordion (`More details`):** Leave a blank line after `</summary>` and before `</details>` so GitHub renders Markdown inside it; omit the `<details>` block when none of sketch, `## Decisions`, or `## Verification` apply.
    - **Decisions:** Write plain-English trade-offs only (`Choice over alternative — why`), max 3 short bullets (≤ 20 words each), free of file lists, symbol names, or exit codes. Omit `## Decisions` when no real alternative was rejected.
-   - **Evidence:** Omit `**Before:**` on net-new non-UI additions; keep non-UI evidence to 1–2 short lines (such as before/after behavior or `Verified with unit tests`).
+   - **Verification:** Keep text-only proof (unit tests, assertion counts, or a `Skipped` line when capture tooling was unavailable) to 1–2 short lines inside `More details`; omit `**Before:**` on net-new additions.
    - Omit raw shell command invocations, CLI flags, exit-code logs, file-by-file walkthroughs, and `N/A` placeholder sections.
    - Keep prose direct and free of tool-marketing footers.
    - When updating an open PR after new commits, re-run Step 2, refresh any stale lines, and add a brief `Updates:` line only when scope changed.
 
-**Done:** Draft title and body file exist in a temporary path outside the repository, scaled shorter than the diff with zero raw command dumps.
+**Done:** Draft title and body file exist in a temporary path outside the repository, scaled shorter than the diff, with any screenshots or recordings at top-level `## Screenshots & recordings` (omitted when absent) and zero raw command dumps.
 
 ---
 
 ## 5. Run merge-risk subagent (`bmo-merge-risk`)
 
-1. Spawn **one read-only subagent** using the host's subagent tool with the prompt in [`references/merge-risk-subagent.md`](references/merge-risk-subagent.md), supplying `SKILLS_DIR`, `GIT_ROOT`, `<base>`, `<head>`, the draft title and body (including `## Evidence`), and any source issue or plan link. (If the host has no subagent tool, execute [`../bmo-merge-risk/SKILL.md`](../bmo-merge-risk/SKILL.md) inline.)
+1. Spawn **one read-only subagent** using the host's subagent tool with the prompt in [`references/merge-risk-subagent.md`](references/merge-risk-subagent.md), supplying `SKILLS_DIR`, `GIT_ROOT`, `<base>`, `<head>`, the draft title and body (including `## Verification` and `## Screenshots & recordings` when present), and any source issue or plan link. (If the host has no subagent tool, execute [`../bmo-merge-risk/SKILL.md`](../bmo-merge-risk/SKILL.md) inline.)
 2. If the subagent flags an `Alignment` gap caused by a missing assumption or inaccurate sentence in the draft body, fix the draft body and update `Alignment` accordingly.
 3. Paste the subagent's returned `**Merge risk: ...**` block verbatim under `## Merge risk` in the temporary body file.
 
