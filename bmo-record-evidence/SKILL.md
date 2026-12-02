@@ -22,14 +22,14 @@ node "$SKILLS_DIR/bmo-record-evidence/record.mjs" --check --out "$OUT" [--base-u
 It always exits `0`. Each line is `ok` or `missing`, and each missing line says what happens without it. The last line is the verdict:
 
 - `recording: ready` — go on.
-- `recording: blocked` — the app is down, a secret is unset, or `$OUT` isn't writable. Fix that line and run the check again.
+- `recording: blocked` — the app is down, a secret is unset, or `$OUT` isn't writable. Fix that line and run the check again. When the fix needs the user (an app whose env loads from a secret manager, a secret only they can load), write `- **Recording:** Blocked — <missing line>` under `## Verification` (inside `More details`), omit `## Screenshots & recordings`, put the exact command the user runs in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on. Once the user reports the command running, start again from step 1.
 - `recording: skipped` — Playwright or its Chromium is missing. Write `- **Recording:** Skipped — <missing line>` under `## Verification` (inside `More details`), omit `## Screenshots & recordings`, put the line's install hint in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on.
 
 A missing `ffmpeg` or upload path never stops the run: videos stay `.webm`, or the media stays in `$OUT` and the PR gets the `Skipped` line from `attach-media.md`.
 
 Run it once without `--scenario` before step 3, and again with it before step 4.
 
-**Done:** The verdict is `ready`, or a `Skipped` line is recorded.
+**Done:** The verdict is `ready`, or a `Skipped` or `Blocked` line naming the missing line is recorded.
 
 ## 2. Pick the mode and observables
 
