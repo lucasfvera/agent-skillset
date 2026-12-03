@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import os
@@ -18,12 +19,44 @@ STATE_DIR = Path(
     or (Path.home() / ".cache" / "bmo-hooks" / "pr-checks")
 )
 
+FAMILIES = ("lint", "typecheck", "test")
 SCRIPT_NAMES = {
     "lint": ("lint", "lint:check", "eslint"),
     "typecheck": ("type-check", "typecheck", "tsc", "types"),
     "test": ("test", "test:unit", "test:ci", "test:all"),
 }
+NAME_FAMILY = {name: family for family, names in SCRIPT_NAMES.items() for name in names}
 SKIP_SCRIPTS = {"lint:fix", "test:watch", "test:e2e", "test:coverage"}
+# Scripts that never count as a check: dev servers, installs, formatters, fixers, watchers, e2e.
+IGNORED_SCRIPT_RE = re.compile(
+    r"^(?:dev|start|serve|preview|prepare|install|postinstall|preinstall|format)$"
+    r"|(?:^|:)(?:fix|watch|e2e|coverage)$",
+    re.I,
+)
+WATCH_RE = re.compile(r"(?:--watch\b|\s-w\b)")
+# Tools a script or recipe can run, by family. Matched inside script bodies and recipes,
+# never against a typed command (`grep eslint` must not count as a lint run).
+TOOL_RE = {
+    "lint": re.compile(
+        r"(?:^|[\s;&|(\"'/])(?:eslint|oxlint|biome\s+(?:check|lint|ci)|next\s+lint"
+        r"|ruff\s+check|golangci-lint|cargo\s+clippy)\b",
+        re.I,
+    ),
+    "typecheck": re.compile(
+        r"(?:^|[\s;&|(\"'/])(?:tsc|vue-tsc|svelte-check|mypy|pyright)\b", re.I
+    ),
+    "test": re.compile(
+        r"(?:^|[\s;&|(\"'/])(?:vitest|jest|mocha|ava|node\s+--test|pytest|go\s+test|cargo\s+test)\b",
+        re.I,
+    ),
+}
+# Runners whose arguments name scripts, tasks or binaries: `pnpm check`, `run-s lint test`,
+# `turbo run lint`, `make test`, `concurrently "yarn lint" "yarn tsc"`.
+RUNNER_RE = re.compile(
+    r"(?:^|[\s;&|(\"'])(npm|pnpm|yarn|bun|turbo|nx|lerna|run-s|run-p|npm-run-all|make|just)"
+    r"\b([^;&|\"')\n]*)"
+)
+WORD_RE = re.compile(r"[A-Za-z0-9_][\w:.*\-]*")
 
 _PM_OPT = (
     r"""(?:\s+(?:--cwd|--dir|--prefix|-C|--filter|-F|-w|--workspace)"""
@@ -223,6 +256,14 @@ def save_stamp(stamp: dict) -> None:
     path.write_text(json.dumps(stamp, indent=2, ensure_ascii=False) + "\n")
 
 
+NO_CHECKS_MESSAGE = (
+    "Checks hook: no lint, typecheck or test command found in {root}, so `gh pr create` "
+    "is allowed without checks. If the repo has checks the hook doesn't know about, run them first."
+)
+# A check's exit code is lost behind a pipe, `||`, `;`, a newline or a background `&`.
+HIDDEN_EXIT_RE = re.compile(r"\||;|\n|(?<![&>])&(?![&>])")
+
+
 def classify(command: str) -> list[str]:
     return [family for family, pattern in FAMILY_RE.items() if pattern.search(command)]
 
@@ -242,37 +283,171 @@ def detect_pm(root: str, package: dict) -> str:
     return "npm"
 
 
+def tool_families(text: str) -> set[str]:
+    return {family for family, pattern in TOOL_RE.items() if pattern.search(text)}
+
+
+def runner_words(text: str) -> list[tuple[str, str]]:
+    """(runner, word) for every bare word after a runner, flags dropped."""
+    out = []
+    for match in RUNNER_RE.finditer(text):
+        for word in match.group(2).split():
+            if word.startswith("-") or "=" in word or "/" in word:
+                continue
+            if WORD_RE.fullmatch(word):
+                out.append((match.group(1).lower(), word))
+    return out
+
+
+def load_scripts(base: Path) -> dict:
+    try:
+        return as_dict(as_dict(json.loads((base / "package.json").read_text())).get("scripts"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def parse_tasks(path: Path, kind: str) -> dict[str, tuple[list[str], str]]:
+    """Makefile or justfile targets → (dependencies, recipe text)."""
+    try:
+        lines = path.read_text(errors="ignore").splitlines()
+    except OSError:
+        return {}
+    head = (
+        re.compile(r"^([A-Za-z0-9_.\-]+)\s*:(?!=)\s*([^#]*)")
+        if kind == "make"
+        else re.compile(r"^@?([A-Za-z0-9_\-]+)(?:\s+[^:=]*)?:(?!=)\s*([^#]*)")
+    )
+    tasks: dict[str, tuple[list[str], str]] = {}
+    current = None
+    for line in lines:
+        match = head.match(line)
+        if match and not line[:1].isspace():
+            current = match.group(1)
+            deps = [d for d in match.group(2).split() if WORD_RE.fullmatch(d)]
+            tasks[current] = (deps, "")
+        elif current and line[:1] in ("\t", " ") and line.strip():
+            deps, body = tasks[current]
+            tasks[current] = (deps, body + line.strip() + "\n")
+        elif line.strip() and not line[:1].isspace():
+            current = None
+    return tasks
+
+
+class Sources:
+    """Everything a check can be reached through in one repo: package scripts and task files."""
+
+    def __init__(self, root: str, cwd: str | None = None):
+        base = Path(root)
+        here = Path(cwd) if cwd else base
+        self.scripts = load_scripts(here) or load_scripts(base)
+        self.make = parse_tasks(base / "Makefile", "make")
+        self.just = parse_tasks(base / "justfile", "just") or parse_tasks(base / "Justfile", "just")
+
+    def script_ignored(self, name: str) -> bool:
+        if name in SKIP_SCRIPTS or IGNORED_SCRIPT_RE.search(name):
+            return True
+        # npm lifecycle hooks (pretest, postlint) run as part of their main script.
+        return any(name.startswith(p) and name[len(p):] in self.scripts for p in ("pre", "post"))
+
+    def word_families(self, runner: str, word: str, seen: set) -> set[str]:
+        """A word after a runner: a script, a task, a binary, or a known check name."""
+        if runner in ("make", "just"):
+            tasks = self.make if runner == "make" else self.just
+            if word in tasks:
+                return self.task_families(runner, word, seen)
+        elif "*" in word:
+            hits = set()
+            for name in fnmatch.filter(self.scripts, word):
+                if not self.script_ignored(name):
+                    hits |= self.script_families(name, seen)
+            return hits
+        elif word in self.scripts:
+            return set() if self.script_ignored(word) else self.script_families(word, seen)
+        # Not a script here: a workspace task (`turbo run test`) or a binary (`yarn tsc`).
+        hits = {NAME_FAMILY[word]} if word in NAME_FAMILY else set()
+        return hits | tool_families(" " + word)
+
+    def body_families(self, body: str, seen: set) -> set[str]:
+        if WATCH_RE.search(body):
+            return set()
+        found = tool_families(body)
+        for runner, word in runner_words(body):
+            found |= self.word_families(runner, word, seen)
+        return found
+
+    def script_families(self, name: str, seen: set) -> set[str]:
+        key = ("script", name)
+        if key in seen:
+            return set()
+        seen.add(key)
+        found = {NAME_FAMILY[name]} if name in NAME_FAMILY else set()
+        for hook in ("pre" + name, name, "post" + name):
+            if hook in self.scripts:
+                found |= self.body_families(str(self.scripts[hook]), seen)
+        return found
+
+    def task_families(self, kind: str, name: str, seen: set) -> set[str]:
+        key = (kind, name)
+        if key in seen:
+            return set()
+        seen.add(key)
+        tasks = self.make if kind == "make" else self.just
+        deps, body = tasks.get(name, ([], ""))
+        found = {NAME_FAMILY[name]} if name in NAME_FAMILY else set()
+        if name == "type-check":
+            found.add("typecheck")
+        for dep in deps:
+            found |= self.task_families(kind, dep, seen)
+        return found | self.body_families(body.replace("$(MAKE)", "make"), seen)
+
+    def command_families(self, command: str) -> set[str]:
+        """Checks a typed command runs, resolving scripts and targets it calls."""
+        found = set()
+        for runner, word in runner_words(command):
+            if runner in ("make", "just"):
+                tasks = self.make if runner == "make" else self.just
+                if word in tasks:
+                    found |= self.task_families(runner, word, set())
+            elif word in self.scripts and not self.script_ignored(word):
+                found |= self.script_families(word, set())
+        return found
+
+
+def pick(coverage: dict[str, set[str]], family: str) -> str | None:
+    """The command to suggest for a family: its conventional name first, else the narrowest."""
+    candidates = [name for name, fams in coverage.items() if family in fams]
+    if not candidates:
+        return None
+    for name in SCRIPT_NAMES[family] + (("type-check",) if family == "typecheck" else ()):
+        if name in candidates:
+            return name
+    return min(candidates, key=lambda name: (len(coverage[name]), len(name), name))
+
+
 def discover(root: str) -> list[tuple[str, str]]:
     base = Path(root)
-    package = {}
-    try:
-        package = as_dict(json.loads((base / "package.json").read_text()))
-    except (OSError, json.JSONDecodeError):
-        pass
-    scripts = as_dict(package.get("scripts"))
-    if scripts:
+    src = Sources(root)
+    layers = []
+    if src.scripts:
+        package = {}
+        try:
+            package = as_dict(json.loads((base / "package.json").read_text()))
+        except (OSError, json.JSONDecodeError):
+            pass
         pm = detect_pm(root, package)
         prefix = "npm run " if pm == "npm" else f"{pm} "
-        found = []
-        for family, names in SCRIPT_NAMES.items():
-            name = next((n for n in names if n in scripts and n not in SKIP_SCRIPTS), None)
-            if name:
-                found.append((family, prefix + name))
-        if found:
-            return found
-
-    makefile = base / "Makefile"
-    if makefile.is_file():
-        text = makefile.read_text(errors="ignore")
-        found = [
-            (family, f"make {target}")
-            for family, target in (("lint", "lint"), ("typecheck", "typecheck"), ("test", "test"))
-            if re.search(rf"^{re.escape(target)}\b", text, re.M)
-        ]
-        if not any(family == "typecheck" for family, _ in found) and re.search(
-            r"^type-check\b", text, re.M
-        ):
-            found.append(("typecheck", "make type-check"))
+        coverage = {
+            name: src.script_families(name, set())
+            for name in src.scripts
+            if not src.script_ignored(name)
+        }
+        layers.append((prefix, coverage))
+    for kind, tasks in (("make", src.make), ("just", src.just)):
+        if tasks:
+            coverage = {name: src.task_families(kind, name, set()) for name in tasks}
+            layers.append((f"{kind} ", coverage))
+    for prefix, coverage in layers:
+        found = [(family, prefix + name) for family in FAMILIES if (name := pick(coverage, family))]
         if found:
             return found
 
@@ -299,15 +474,11 @@ def snapshot(cwd: str) -> tuple[str, str, str] | None:
 def missing_families(root: str, stamp: dict) -> list[tuple[str, str]]:
     required = discover(root)
     green = set(stamp.get("families") or {})
-    if required:
-        return [(family, command) for family, command in required if family not in green]
-    if green:
-        return []
-    return [("lint", "the repo lint command"), ("test", "the repo test command")]
+    return [(family, command) for family, command in required if family not in green]
 
 
 def format_status(root: str, head: str, stamp: dict) -> str:
-    required = discover(root) or missing_families(root, stamp)
+    required = discover(root)
     green = stamp.get("families") or {}
     lines = [f"git root: {root}", f"HEAD: {head[:12]}"]
     for family, command in required:
@@ -332,6 +503,10 @@ def gate_pr_create(payload: dict) -> int:
         )
 
     root, head, dirty = snap
+    if not discover(root):
+        message = NO_CHECKS_MESSAGE.format(root=root)
+        emit({"permission": "allow", "user_message": message, "agent_message": message})
+        return 0
     stamp = load_stamp(root, head, dirty)
     missing = missing_families(root, stamp)
     if not missing:
@@ -349,17 +524,29 @@ def gate_pr_create(payload: dict) -> int:
 
 def record_check(payload: dict) -> int:
     command = command_text(payload)
-    families = classify(command)
-    if not families:
+    effective = effective_shell(command)
+    families = set(classify(effective))
+    if not families and not RUNNER_RE.search(effective):
         return 0
 
-    snap = snapshot(tool_cwd(payload))
+    cwd = tool_cwd(payload)
+    snap = snapshot(cwd)
     if snap is None:
-        return tell("Checks hook: no git root for that command; nothing recorded.")
+        return tell("Checks hook: no git root for that command; nothing recorded.") if families else 0
 
     root, head, dirty = snap
+    families |= Sources(root, cwd).command_families(effective)
+    if not families:
+        return 0
+    families = sorted(families)
     stamp = load_stamp(root, head, dirty)
     code = exit_code(payload)
+    if code == 0 and HIDDEN_EXIT_RE.search(effective.strip()) and "pipefail" not in effective:
+        return tell(
+            f"Checks hook: `{command}` passed, but a pipe, `||` or `;` can hide a failing "
+            "check's exit code, so nothing was recorded. Run the check on its own "
+            "(`cd dir && cmd` is fine), or add `set -o pipefail;` first."
+        )
     if code != 0:
         return tell(
             f"Checks hook: `{command}` exited {code}. Not green.\n{format_status(root, head, stamp)}"
@@ -457,6 +644,47 @@ def self_test() -> int:
             "test": "pnpm test:unit",
         }, found_pnpm
 
+
+    assert HIDDEN_EXIT_RE.search("pnpm test | tail -5")
+    assert HIDDEN_EXIT_RE.search("pnpm test || true")
+    assert HIDDEN_EXIT_RE.search("pnpm test; echo done")
+    assert not HIDDEN_EXIT_RE.search("cd /tmp/x && pnpm lint && pnpm test 2>&1")
+    assert classify(effective_shell("cat <<'EOF'\npytest\nEOF")) == []
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "yarn.lock").write_text("")
+        scripts = {
+            "check": "yarn tsc && run-s lint:* && yarn jest",
+            "lint:js": "eslint .",
+            "lint:fix": "eslint . --fix",
+            "dev": "next dev",
+            "build": "next build",
+        }
+        (root / "package.json").write_text(json.dumps({"scripts": scripts}))
+        found = dict(discover(str(root)))
+        assert found == {"lint": "yarn lint:js", "typecheck": "yarn check", "test": "yarn check"}, found
+        src = Sources(str(root))
+        assert src.command_families("yarn check") == {"lint", "typecheck", "test"}
+        assert src.command_families("yarn dev") == set()
+        assert src.command_families("grep eslint package.json") == set()
+
+        (root / "package.json").write_text(json.dumps({"scripts": {"verify": "npm-run-all typecheck test", "typecheck": "vue-tsc --noEmit", "test": "vitest run", "pretest": "eslint ."}}))
+        assert Sources(str(root)).command_families("npm run verify") == {"lint", "typecheck", "test"}
+        assert dict(discover(str(root)))["lint"] == "yarn test"
+
+        (root / "package.json").write_text(json.dumps({"scripts": {"test:watch": "jest --watch", "start": "node ."}}))
+        assert discover(str(root)) == []
+
+        (root / "package.json").unlink()
+        (root / "Makefile").write_text("check: lint test\n\nlint:\n\truff check .\n\ntest:\n\tpytest -q\n")
+        assert dict(discover(str(root))) == {"lint": "make lint", "test": "make test"}
+        assert Sources(str(root)).command_families("make check") == {"lint", "test"}
+
+        (root / "Makefile").unlink()
+        (root / "justfile").write_text("ci: types\n    go test ./...\n\ntypes:\n    mypy src\n")
+        assert dict(discover(str(root))) == {"typecheck": "just types", "test": "just ci"}
+        assert Sources(str(root)).command_families("just ci") == {"typecheck", "test"}
     sys.stderr.write("pr-checks self-test passed\n")
     return 0
 
