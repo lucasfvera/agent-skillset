@@ -76,12 +76,12 @@ Both sides use the same checkout and the same running app. Start with a clean wo
 
 `--base-url` is only needed when the scenario has browser steps. Each run converts its video to MP4 when `ffmpeg` is available and rebuilds `$OUT/index.html`, which shows both sides next to each other.
 
-**Done:** Every side the mode needs has its `<side>.json` plus its video or stills, and the verdicts match the mode's done line. When they don't, first confirm the app was serving the right commit. Then report it as a finding: give the step that differed and its output, and stop. Do not edit the scenario until it passes.
+**Done:** Every side the mode needs has its `<side>.json` plus its video or stills when produced (omitted with `--video off`), and the verdicts match the mode's done line. When they don't, first confirm the app was serving the right commit. Then report it as a finding: give the step that differed and its output, and stop. Do not edit the scenario until it passes.
 
 ## 5. Add it to the PR
 
 1. Under `## Verification` (inside `More details`), write one line per side with its assertion counts, for example `**Before:** 1 of 3 assertions failed · **After:** 3 of 3 passed`.
-2. When videos or screenshots were produced, place them under top-level `## Screenshots & recordings` (outside `More details`) and upload them with [`../bmo-pr/attach-media.md`](../bmo-pr/attach-media.md). Put a one-line caption above each video: its side and what to watch for (for example "After: the case request fails, the retry screen shows, Retry loads the case"). Omit `## Screenshots & recordings` when no media is attached.
+2. When videos or screenshots were produced, place them under top-level `## Screenshots & recordings` (outside `More details`) and upload them with [`../bmo-pr/attach-media.md`](../bmo-pr/attach-media.md). Put a one-line caption above each video, separated by a blank line so the video stays its own paragraph per `attach-media.md`: its side and what to watch for (for example "After: the case request fails, the retry screen shows, Retry loads the case"). Omit `## Screenshots & recordings` when no media is attached.
 
 When the user only wants to review the evidence (for example, on a merged PR), skip this step and give them the path to `$OUT/index.html`.
 

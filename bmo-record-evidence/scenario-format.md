@@ -81,16 +81,18 @@ To make a DB query render as a table, have it output a JSON array. For Postgres:
   "title": "Users cannot archive another user's document",
   "secrets": ["E2E_PASSWORD_ATTACKER"],
   "setup": ["psql \"$DATABASE_URL\" -X -v ON_ERROR_STOP=1 -f reset.sql -f seed.sql"],
-  "steps": [
+  "login": [
     { "goto": "/login" },
     { "fill": "input[name=email]", "value": "attacker@example.test" },
     { "fill": "input[name=password]", "secret": "E2E_PASSWORD_ATTACKER" },
-    { "click": "button[type=submit]", "waitFor": "/dashboard" },
+    { "click": "button[type=submit]", "waitFor": "/dashboard" }
+  ],
+  "steps": [
     { "run": "./q.sh \"SELECT id, archived_at FROM documents WHERE id = 'victim-doc'\"", "label": "Victim document" },
     { "goto": "/documents" },
     { "capture": "archiveOwn", "match": { "method": "POST", "urlIncludes": "/documents" }, "click": "[data-id=own-doc] >> text=Archive" },
-    { "replay": "archiveOwn", "edit": "body.documentId = 'victim-doc'", "assert": "status >= 400" },
-    { "run": "./q.sh \"SELECT id, archived_at FROM documents WHERE id = 'victim-doc'\"", "label": "Victim document", "assert": "rows[0].archived_at === null" }
+    { "replay": "archiveOwn", "edit": "body.documentId = 'victim-doc'", "label": "Replaying archive for victim document is rejected", "assert": "status >= 400" },
+    { "run": "./q.sh \"SELECT id, archived_at FROM documents WHERE id = 'victim-doc'\"", "label": "Victim document stays unarchived", "assert": "rows[0].archived_at === null" }
   ]
 }
 ```
@@ -105,8 +107,8 @@ Without `goto` steps, the panel fills the screen and the video works like a term
   "setup": ["./reset-and-seed.sh"],
   "steps": [
     { "run": "./q.sh \"SELECT id, slug FROM posts ORDER BY id\"", "label": "Posts before backfill" },
-    { "run": "yarn backfill:slugs --dry-run=false", "assert": "code === 0" },
-    { "run": "./q.sh \"SELECT id, slug FROM posts ORDER BY id\"", "label": "Posts after backfill", "assert": "rows.every(r => r.slug)" }
+    { "run": "yarn backfill:slugs --dry-run=false", "label": "Backfill exits 0", "assert": "code === 0" },
+    { "run": "./q.sh \"SELECT id, slug FROM posts ORDER BY id\"", "label": "Every post has a slug after backfill", "assert": "rows.every(r => r.slug)" }
   ]
 }
 ```

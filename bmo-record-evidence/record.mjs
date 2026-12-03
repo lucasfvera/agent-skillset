@@ -125,7 +125,7 @@ const maskPatterns = [/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, ...(scenario.mask ?? []).map
 // Signed URLs (storage downloads, presigned uploads) work for anyone holding them: keep the path, drop the query.
 const signedUrl = /(https?:\/\/[^\s"'?\\]+)\?[^\s"'\\]*?(?:signature|token|x-amz-|x-goog-|googleaccessid|expires)[^\s"'\\]*/gi;
 const mask = (input) => {
-  let s = typeof input === 'string' ? input : JSON.stringify(input);
+  let s = typeof input === 'string' ? input : JSON.stringify(input) ?? '';
   for (const v of secretValues) s = s.split(v).join('•••');
   for (const p of maskPatterns) s = s.replace(p, '•••');
   return s.replace(signedUrl, '$1?•••');
@@ -183,38 +183,66 @@ const matches = (req, m = {}) =>
   (!m.header || req.headers()[m.header.toLowerCase()] !== undefined) &&
   (!m.bodyIncludes || (req.postData() ?? '').includes(m.bodyIncludes));
 
-// `block` steps: one route per page answers matching requests (or closes matching WebSockets) while a block is active.
-const routed = new WeakSet();
-async function ensureRoutes(page) {
-  if (routed.has(page)) return;
-  routed.add(page);
-  await page.route('**/*', (route) => {
-    const b = blocks.find((x) => !x.ws && matches(route.request(), x));
-    if (!b) return route.fallback();
-    return b.status ? route.fulfill({ status: b.status, body: b.body ?? '', contentType: b.contentType ?? 'application/json' }) : route.abort('failed');
-  });
-  if (page.routeWebSocket)
+// `block` steps: attach HTTP routing and (only when a `ws` block is used) WebSocket routing per page.
+const httpRouted = new WeakSet();
+const wsRouted = new WeakSet();
+const openSockets = new Set();
+const matchesWsUrl = (ws, x) => x.ws && (!x.urlIncludes || ws.url().includes(x.urlIncludes));
+async function ensureRoutes(page, { http = true, ws = false } = {}) {
+  if (http && !httpRouted.has(page)) {
+    httpRouted.add(page);
+    await page.route('**/*', (route) => {
+      const b = blocks.find((x) => !x.ws && matches(route.request(), x));
+      if (!b) return route.fallback();
+      return b.status
+        ? route.fulfill({
+            status: b.status,
+            body: b.body == null ? '' : typeof b.body === 'string' ? b.body : JSON.stringify(b.body),
+            contentType: b.contentType ?? 'application/json',
+          })
+        : route.abort('failed');
+    });
+  }
+  if (ws && !wsRouted.has(page)) {
+    if (!page.routeWebSocket) throw new Error('WebSocket block requires Playwright 1.48+ (page.routeWebSocket unavailable)');
+    wsRouted.add(page);
     await page.routeWebSocket(
       () => true,
-      (ws) => {
-        const onUrl = (x) => x.ws && (!x.urlIncludes || ws.url().includes(x.urlIncludes));
-        if (blocks.some((x) => onUrl(x) && !x.messageIncludes)) return ws.close({ code: 1011, reason: 'blocked by evidence scenario' });
+      (sock) => {
+        if (blocks.some((x) => matchesWsUrl(sock, x) && !x.messageIncludes)) {
+          return sock.close({ code: 1011, reason: 'blocked by evidence scenario' });
+        }
+        openSockets.add(sock);
         // Pass every frame through, except client messages a block matches: answer those with `reply` ($id = the message's id) or drop them.
-        const server = ws.connectToServer();
-        server.onMessage((m) => ws.send(m));
-        ws.onMessage((m) => {
+        const server = sock.connectToServer();
+        sock.onClose((code, reason) => {
+          openSockets.delete(sock);
+          Promise.resolve(server.close({ code, reason })).catch(() => {});
+        });
+        server.onClose((code, reason) => {
+          openSockets.delete(sock);
+          Promise.resolve(sock.close({ code, reason })).catch(() => {});
+        });
+        server.onMessage((m) => sock.send(m));
+        sock.onMessage((m) => {
+          if (blocks.some((x) => matchesWsUrl(sock, x) && !x.messageIncludes)) {
+            openSockets.delete(sock);
+            return sock.close({ code: 1011, reason: 'blocked by evidence scenario' });
+          }
           const text = String(m);
-          const b = blocks.find((x) => onUrl(x) && x.messageIncludes && text.includes(x.messageIncludes));
+          const b = blocks.find((x) => matchesWsUrl(sock, x) && x.messageIncludes && text.includes(x.messageIncludes));
           if (!b) return server.send(m);
-          if (!b.reply) return;
+          if (b.reply == null) return;
           let id = '';
           try {
             id = JSON.parse(text).id ?? '';
           } catch {}
-          ws.send(b.reply.replaceAll('$id', id));
+          const raw = typeof b.reply === 'string' ? b.reply : JSON.stringify(b.reply);
+          sock.send(raw.replaceAll('$id', () => String(id)));
         });
       },
     );
+  }
 }
 
 async function runStep(page, step, add) {
@@ -229,10 +257,18 @@ async function runStep(page, step, add) {
     const value = step.secret ? process.env[step.secret] : step.value;
     if (step.secret && !secretNames.includes(step.secret)) throw new Error(`secret ${step.secret} is not declared in "secrets"`);
     await page.fill(step.fill, value ?? '');
-    add({ kind: 'fill', label: `${step.fill} = ${step.secret ? '•••' : mask(value)}` });
+    add({ kind: 'fill', label: labelled(`${step.fill} = ${step.secret ? '•••' : mask(value)}`) });
   } else if (step.block) {
-    await ensureRoutes(page);
+    await ensureRoutes(page, { http: !step.block.ws, ws: Boolean(step.block.ws) });
     blocks.push(step.block);
+    if (step.block.ws && !step.block.messageIncludes) {
+      for (const sock of [...openSockets]) {
+        if (matchesWsUrl(sock, step.block)) {
+          openSockets.delete(sock);
+          await Promise.resolve(sock.close({ code: 1011, reason: 'blocked by evidence scenario' })).catch(() => {});
+        }
+      }
+    }
     add({ kind: 'block', label: labelled(`${step.block.ws ? 'WebSocket' : step.block.method ?? 'any'} ${step.block.urlIncludes ?? '*'} → ${step.block.ws ? 'closed' : step.block.status ?? 'network error'}`) });
   } else if (step.unblock) {
     blocks.length = 0;
@@ -255,13 +291,13 @@ async function runStep(page, step, add) {
     add({ kind: 'wait', label: labelled(step.until) });
   } else if (step.press) {
     await (step.on ? page.press(step.on, step.press) : page.keyboard.press(step.press));
-    add({ kind: 'press', label: step.press });
+    add({ kind: 'press', label: labelled(step.press) });
   } else if (step.screenshot) {
     await page.evaluate(() => ['__evidence', '__caption'].forEach((id) => document.getElementById(id)?.remove()));
     const file = join(out, `${step.screenshot}-${side}.png`);
     await page.screenshot({ path: file, fullPage: Boolean(step.fullPage), clip: step.fullPage ? undefined : { x: 0, y: 0, ...appViewport } });
     stills.push(file);
-    add({ kind: 'screenshot', label: step.screenshot });
+    add({ kind: 'screenshot', label: labelled(step.screenshot) });
   } else if (step.replay) {
     // Console paste: re-send a captured request from inside the page with one field changed.
     const c = captured[step.replay];
@@ -303,6 +339,9 @@ async function runStep(page, step, add) {
   if (step.waitMs) await page.waitForTimeout(step.waitMs);
 }
 
+const runTeardown = () => {
+  for (const cmd of [].concat(scenario.teardown ?? [])) sh(cmd);
+};
 const browser = await chromium.launch({ channel: args.channel });
 
 // `login` steps and `warmup` paths run off camera, so the video opens on the page that matters.
@@ -313,10 +352,13 @@ if (scenario.login?.length || scenario.warmup?.length) {
   try {
     for (const step of scenario.login ?? []) await runStep(p, step, () => {});
     for (const path of scenario.warmup ?? []) await p.goto(url(path), { waitUntil: 'networkidle' });
+    storageState = await offCamera.storageState({ indexedDB: true }).catch(() => offCamera.storageState());
   } catch (e) {
+    await offCamera.close().catch(() => {});
+    await browser.close().catch(() => {});
+    runTeardown();
     fail(`login/warmup failed: ${mask(String(e.message ?? e)).split('\n')[0]}`);
   }
-  storageState = await offCamera.storageState({ indexedDB: true });
   await offCamera.close();
   caption = '';
 }
@@ -327,7 +369,14 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 // Routes go on before the first page load, so a later `block` also reaches sockets the page opens early.
-if (scenario.steps.some((st) => st.block)) await ensureRoutes(page);
+// Only attach WebSocket routing when the scenario actually uses a `ws` block, so HTTP-only blocks don't proxy HMR sockets.
+const hasHttpBlock = scenario.steps.some((st) => st.block && !st.block.ws);
+const hasWsBlock = scenario.steps.some((st) => st.block?.ws);
+if (hasHttpBlock || (hasWsBlock && page.routeWebSocket)) {
+  await ensureRoutes(page, { http: hasHttpBlock, ws: hasWsBlock && Boolean(page.routeWebSocket) });
+}
+// A blank stage keeps the run on video when a scenario has no browser steps (CLI, API, data changes).
+await page.setContent('<!doctype html><html><body style="margin:0;background:#161b22"></body></html>');
 const videoStart = Date.now();
 // Paced in post: steps run back to back and each step's reading time becomes a frozen frame when the video is encoded.
 // Same video, less waiting. Without ffmpeg the run waits in real time instead; without video it doesn't wait at all.
@@ -335,13 +384,11 @@ const ffmpeg = which('ffmpeg');
 const postPace = recordVideo && Boolean(ffmpeg);
 const holds = [];
 const hold = async (ms) => {
-  if (!recordVideo) return;
+  if (!recordVideo || ms <= 0) return;
   if (!postPace) return page.waitForTimeout(ms);
   await page.waitForTimeout(150); // let the panel paint before the freeze point
   holds.push({ at: (Date.now() - videoStart) / 1000, sec: ms / 1000 });
 };
-// A blank stage keeps the run on video when a scenario has no browser steps (CLI, API, data changes).
-await page.setContent('<!doctype html><html><body style="margin:0;background:#161b22"></body></html>');
 
 // The panel and the caption are redrawn after every step so they survive navigations. The panel goes full width on the blank stage.
 // The caption repeats the latest note and the latest check in large type, since the panel is small in a PR's player.
@@ -423,12 +470,14 @@ await page
   )
   .catch(() => {});
 await hold(results.length ? 3500 : 2000);
+if (postPace) await page.waitForTimeout(150); // keep WebM duration past the final hold timestamp
 const recordMs = Date.now() - started;
 
 const video = recordVideo ? page.video() : null;
 await context.close();
 await browser.close();
 let videoFile = null;
+let postPaced = false;
 if (video) {
   const webm = join(out, `${side}.webm`);
   rmSync(webm, { force: true });
@@ -438,20 +487,25 @@ if (video) {
   if (ffmpeg) {
     const mp4 = join(out, `${side}.mp4`);
     // Each segment ends at a hold point and freezes its last frame for the hold's length.
+    const even = 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
     const cuts = [0, ...holds.map((h) => h.at)];
     const parts = holds.map((h, i) => `[0:v]trim=start=${cuts[i]}:end=${h.at},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${h.sec}[v${i}]`);
     parts.push(`[0:v]trim=start=${cuts.at(-1)},setpts=PTS-STARTPTS[v${holds.length}]`);
-    const graph = `${parts.join(';')};${parts.map((_, i) => `[v${i}]`).join('')}concat=n=${parts.length}:v=1:a=0,fps=25[out]`;
+    const graph = `${parts.join(';')};${parts.map((_, i) => `[v${i}]`).join('')}concat=n=${parts.length}:v=1:a=0,fps=25,${even}[out]`;
     const encode = ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4];
-    const r = spawnSync(ffmpeg, ['-loglevel', 'error', '-y', '-i', webm, ...(holds.length ? ['-filter_complex', graph, '-map', '[out]'] : []), ...encode]);
+    const filterArgs = holds.length ? ['-filter_complex', graph, '-map', '[out]'] : ['-vf', even];
+    const r = spawnSync(ffmpeg, ['-loglevel', 'error', '-y', '-i', webm, ...filterArgs, ...encode], { encoding: 'utf8' });
     if (r.status === 0) {
       rmSync(webm);
       videoFile = mp4;
+      postPaced = postPace;
+    } else {
+      console.error(`record.mjs: ffmpeg exited ${r.status ?? 'signal'}; keeping ${webm}${r.stderr?.trim() ? `\n${r.stderr.trim()}` : ''}`);
     }
   }
 }
-const timing = { recordMs, encodeMs: Date.now() - started - recordMs, postPaced: postPace };
-for (const cmd of [].concat(scenario.teardown ?? [])) sh(cmd);
+const timing = { recordMs, encodeMs: Date.now() - started - recordMs, postPaced };
+runTeardown();
 
 const summary = { side, passed: results.filter((r) => r.ok).length, total: results.length, aborted, results, video: videoFile, stills, timing };
 writeFileSync(join(out, `${side}.json`), JSON.stringify(summary, null, 2));
