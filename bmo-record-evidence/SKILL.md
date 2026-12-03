@@ -40,9 +40,11 @@ Run it once without `--scenario` before step 3, and again with it before step 4.
 | Refactor, migration, dependency bump | **parity** | Both sides pass every assertion, and each `run` step prints the same output on both sides. |
 | Visual-only change (layout, copy, styles) | **stills** | Both sides have their screenshots. Use `--video off` unless the change involves interaction. |
 
-Pick observables a reviewer would trust without reading the code: a DB row, a response status, a CLI's exit code and output, text on screen, a log line.
+Start from the PR's **headline change**: what its title and first summary line promise. Record that first, then any smaller change. A change that is hard to reach locally (an error screen, a failed load) is still the one to record: a `block` step makes the request fail without code changes. Pick observables a reviewer would trust without reading the code: a DB row, a response status, a CLI's exit code and output, text on screen, a log line.
 
-**Done:** The mode is recorded, and every observable has a matching `assert` or `screenshot` step.
+When the outcome shows only on the server (a refused request, a row not written), run with `--video off`. The `run` rows and the assertion counts are the proof, and a video of the app looking unchanged would mislead.
+
+**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for `## Verification` that names which change isn't recorded and why. Never a smaller change recorded in its place.
 
 ## 3. Write the scenario
 
@@ -51,8 +53,10 @@ Write `scenario.json` and its helper files to `$OUT`. The format is in [`scenari
 - Every value on screen ends up in the PR, so seed only synthetic data.
 - Log in as a user that exists only for evidence. See [Logins](#logins).
 - Make `setup` reset state before it seeds, so both sides start from the same state. Touch only rows the scenario created.
+- Put the sign-in under `login`, so the video opens on the page that matters, and wait for the app with `until` steps rather than long pauses.
+- Give every step with an `assert` a `label` that states the claim in plain words. The caption, the end card and the PR show the label.
 
-**Done:** A run on the PR commit with `--video off` reaches the last step and produces the verdicts the mode expects for **after**.
+**Done:** A run on the PR commit with `--video off` reaches the last step and produces the verdicts the mode expects for **after**, and every `assert` step has a `label`.
 
 ## 4. Run both sides, one after the other
 
@@ -72,16 +76,16 @@ Both sides use the same checkout and the same running app. Start with a clean wo
 
 `--base-url` is only needed when the scenario has browser steps. Each run converts its video to MP4 when `ffmpeg` is available and rebuilds `$OUT/index.html`, which shows both sides next to each other.
 
-**Done:** Every side the mode needs has its `<side>.json` plus its video or stills, and the verdicts match the mode's done line. When they don't, first confirm the app was serving the right commit. Then report it as a finding: give the step that differed and its output, and stop. Do not edit the scenario until it passes.
+**Done:** Every side the mode needs has its `<side>.json` plus its video or stills when produced (omitted with `--video off`), and the verdicts match the mode's done line. When they don't, first confirm the app was serving the right commit. Then report it as a finding: give the step that differed and its output, and stop. Do not edit the scenario until it passes.
 
 ## 5. Add it to the PR
 
 1. Under `## Verification` (inside `More details`), write one line per side with its assertion counts, for example `**Before:** 1 of 3 assertions failed · **After:** 3 of 3 passed`.
-2. When videos or screenshots were produced, place them under top-level `## Screenshots & recordings` (outside `More details`) and upload them with [`../bmo-pr/attach-media.md`](../bmo-pr/attach-media.md). Omit `## Screenshots & recordings` when no media is attached.
+2. When videos or screenshots were produced, place them under top-level `## Screenshots & recordings` (outside `More details`) and upload them with [`../bmo-pr/attach-media.md`](../bmo-pr/attach-media.md). Put a one-line caption above each video, separated by a blank line so the video stays its own paragraph per `attach-media.md`: its side and what to watch for (for example "After: the case request fails, the retry screen shows, Retry loads the case"). Omit `## Screenshots & recordings` when no media is attached.
 
 When the user only wants to review the evidence (for example, on a merged PR), skip this step and give them the path to `$OUT/index.html`.
 
-**Done:** `attach-media.md` reached its done line and the counts in the PR match the JSON files, or the user has the `index.html` path.
+**Done:** `attach-media.md` reached its done line, every video has its caption, and the counts in the PR match the JSON files, or the user has the `index.html` path.
 
 ## Logins
 
