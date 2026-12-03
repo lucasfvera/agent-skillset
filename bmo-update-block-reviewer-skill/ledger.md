@@ -52,10 +52,7 @@ Updater-only state for [`bmo-update-block-reviewer-skill`](SKILL.md). **Reviewer
 | `remove-redundant-type-checks` | `core` | `style` | 2 | prose-only | `bmo-block-reviewer/SKILL.md` |
 | `no-redundant-membership-guards` | `core` | `style` | seeded | prose-only | `bmo-block-reviewer/SKILL.md` |
 | `remove-refactor-leftovers` | `core` | `style` | 3 | prose-only | `bmo-block-reviewer/SKILL.md` |
-| `preserve-helpful-comments` | `core` | `style` | baseline | prose-only | `bmo-block-reviewer/SKILL.md` |
-| `helper-docstrings` | `core` | `style` | 2 | prose-only | `bmo-block-reviewer/SKILL.md` |
-| `precise-docstrings` | `core` | `style` | seeded | prose-only | `bmo-block-reviewer/SKILL.md` |
-| `comment-regex-patterns` | `core` | `style` | seeded | ast-grep (`universal`) | `bmo-block-reviewer/SKILL.md` |
+| `comment-keep-list` | `core` | `style` | replaces `preserve-helpful-comments`, `helper-docstrings`, `precise-docstrings`, `comment-regex-patterns` | prose-only (keep-list in `bmo-no-comments`) | `bmo-block-reviewer/SKILL.md` |
 | `concurrent-submit-guard` | `frontend` | `issue` | 6 | prose-only | `bmo-block-reviewer/references/frontend.md` |
 | `preserve-semantic-roles-and-a11y` | `frontend` | `issue` | 9 | ast-grep + prose (`universal`) | `bmo-block-reviewer/references/frontend.md` |
 | `preserve-routes-during-file-moves` | `frontend` | `issue` | 1+ | prose-only | `bmo-block-reviewer/references/frontend.md` |

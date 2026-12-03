@@ -62,6 +62,7 @@ Use this structure; keep prose tight.
 
 ### U1 — <short name (Part 1 of k)>
 - **Scope in (vertical slice + tests):** …
+- **Acceptance criteria:** one observable behavior per line, true once this unit lands and false (or absent) before it, e.g. “A customer whose order has shipped sees no Cancel button on the order page”
 - **Scope out:** …
 - **Estimated production LOC:** ~<N> LOC (excluding tests/codegen/locks/SVGs; target ~100–200, hard cap 400)
 - **Likely touchpoints (tentative):** paths or packages
@@ -80,6 +81,7 @@ Attach **bmo-step-deliver** for execution (or run via **bmo-builder** for stacke
 ## Quality bar
 
 - Each **U*** maps to **one reviewable vertical slice (with its tests)** targeting ~100–200 production LOC (hard cap 400; never “misc fixes” or a test-only follow-up PR).
+- Every acceptance criterion names something a test or a person can observe: a screen, a response, a stored row, an output. Under **bmo-builder**, `bmo-verifier` turns each one into a check before implementation.
 - Verification lines must respect **correct workspace** (prefer `yarn --cwd "<absolute-path>"` in multi-root setups).
 - Call out **multi-git-root** work: which unit belongs to which repo and that **commits need explicit approval per repo** during manual delivery.
 

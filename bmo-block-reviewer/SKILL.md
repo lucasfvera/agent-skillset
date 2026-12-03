@@ -72,10 +72,7 @@ Apply on every diff during Pass 2.
 - **[remove-redundant-type-checks]** Collapse redundant `typeof` branches when a single coercion handles every input case equivalently.
 - **[no-redundant-membership-guards]** Rely on the callback's declared type when iterating items produced from a canonical list; omit secondary `.includes()` checks.
 - **[remove-refactor-leftovers]** Delete unused parameters, dead wiring, and leftover inline objects after changing an implementation approach.
-- **[preserve-helpful-comments]** Keep comments that explain non-obvious domain invariants, contract quirks, or why an approach was chosen.
-- **[helper-docstrings]** Add a concise what-and-why docstring on helpers and public components whose purpose or variant options are not obvious from the signature alone.
-- **[precise-docstrings]** Name the exact producing service and data shape in docstrings rather than vague labels.
-- **[comment-regex-patterns]** Add a brief comment on each regex stating what pattern it matches and which contract it enforces.
+- **[comment-keep-list]** Every comment the diff adds fits the keep-list in [`../bmo-no-comments/references/comment-hunter.md`](../bmo-no-comments/references/comment-hunter.md). A comment that explains our own code is a finding: delete it, and name the rename, extraction, or type that makes the code clear without it. Skip this rule when the parent runs `bmo-no-comments` on the same diff.
 
 ---
 

@@ -33,6 +33,8 @@ Run it once without `--scenario` before step 3, and again with it before step 4.
 
 ## 2. Pick the mode and observables
 
+When `$OUT/scenario.json` came from `bmo-verifier` (its file hash is listed in the plan's **Checks** manifest), use it as written: skip steps 2 and 3 and go to step 4. Its checks already ran red on the base, so the mode is **red → green** for a bug and **after-only** for a feature.
+
 | Change | Mode | Done when |
 |---|---|---|
 | Bug or security fix | **red → green** | Before: at least one assertion fails. After: every assertion passes. |

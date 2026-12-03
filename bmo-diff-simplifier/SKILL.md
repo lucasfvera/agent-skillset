@@ -7,7 +7,7 @@ argument-hint: "[optional pr number/url or base ref]"
 
 # Diff simplifier (`bmo-diff-simplifier`)
 
-Read-only audit that identifies production lines to delete or simplify while preserving observable behavior, accessibility, contrast, SSR/hydration safety, and test coverage. Runs standalone (`/bmo-diff-simplifier [pr | base]`) or as a read-only subagent in [`bmo-builder`](../bmo-builder/SKILL.md) Phase `3b`.
+Read-only audit that identifies production lines to delete or simplify while preserving observable behavior, accessibility, contrast, SSR/hydration safety, and test coverage. Runs standalone (`/bmo-diff-simplifier [pr | base]`) or as a read-only subagent in [`bmo-builder`](../bmo-builder/SKILL.md) Phase `3c`.
 
 ## 1. Measure the diff and inspect source
 

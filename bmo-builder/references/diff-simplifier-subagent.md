@@ -1,6 +1,6 @@
 # Diff simplifier subagent prompt
 
-Render and pass to a read-only subagent in parallel with `bmo-block-reviewer` during Phase `3b` when a unit exceeds `150` production LOC.
+Render and pass to a read-only subagent in parallel with `bmo-block-reviewer` during Phase `3c` when a unit exceeds `150` production LOC.
 
 ---
 

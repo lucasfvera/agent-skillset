@@ -135,18 +135,28 @@ Repeat for **each** unit `U1`, `U2`, … in plan order until all units are done.
 
 For the current unit `Un`:
 
-### 3a — Deliver one unit (`bmo-step-deliver`)
+### 3a — Checks first (`bmo-verifier`)
+
+Spawn one fresh subagent with your host's subagent tool per affected repo, rendering [references/verifier-subagent.md](references/verifier-subagent.md) with `PLAN_PATH`, `UNIT_ID`, `GIT_ROOT` = that repo's `WORKTREE_PATH`, `SKILLS_DIR`, `OUT` (the `bmo-record-evidence` folder for the unit's branch), and `BASE_URL` when the app runs. The prompt carries only the plan and paths, never this run's reasoning about the implementation. Without a subagent tool, run [`bmo-verifier`](../bmo-verifier/SKILL.md) yourself before opening any code for `Un`.
+
+- A criterion reported **not checkable**: rewrite it in the plan's **Revision** block and spawn the verifier again for that criterion.
+- A criterion reported **already true**: move it to the unit's **Scope out** in the plan.
+- A unit appended by [4b](#4b--checks-gate-before-any-pr) skips this step. Its checks are the commands that were red.
+
+**Done for 3a:** The plan has a **Checks** manifest for `Un` in which every criterion has a check that ran red on the current commit, or is recorded as already true, and every locked file has its hash.
+
+### 3b — Deliver one unit (`bmo-step-deliver`)
 
 1. Read [`bmo-step-deliver`](../bmo-step-deliver/SKILL.md).
 2. Implement **exactly `Un`** (including its unit/integration tests; never split tests into a separate unit) in each repo's **WORKTREE_PATH** from Phase 2.
-3. Verify per that skill (correct worktree, narrowest proof).
+3. Implement until every check in `Un`'s **Checks** manifest exits 0. Locked files stay byte-identical (`git hash-object <path>` matches the manifest). When a check looks wrong, spawn a fresh subagent with [references/verifier-dispute.md](references/verifier-dispute.md) and follow its ruling. A locked file changes only through a **rewrite** ruling. Add any extra narrow tests the implementation needs per that skill.
 4. Produce **How to run** and the mandatory **`## Review digest`** (including **Decisions & backing docs**, **Failure modes & boundary risks**, and **Unverified gaps**) with blocks **Block A**, **Block B**, …
 
 Do not wait for the user to type `continue` before the review sub-phase. This builder supplies autopilot `continue` (see [Overrides](#overrides-to-child-skills)).
 
-**Done for 3a:** The review digest lists every changed file in some block; every digest path is under a recorded `WORKTREE_PATH`; `git -C "$REPO_ROOT" diff --name-only` and `git -C "$REPO_ROOT" diff --cached --name-only` show no implementation files; verification ran.
+**Done for 3b:** The review digest lists every changed file in some block; every check in `Un`'s manifest exits 0 and every locked file's hash matches; every digest path is under a recorded `WORKTREE_PATH`; `git -C "$REPO_ROOT" diff --name-only` and `git -C "$REPO_ROOT" diff --cached --name-only` show no implementation files; verification ran.
 
-### 3b — Deterministic pre-scan, parallel block review & diff simplification
+### 3c — Deterministic pre-scan, parallel block review & diff simplification
 
 1. **Deterministic `ast-grep` pre-scan (before spawning AI subagents):** For each affected repo worktree, run:
    ```bash
@@ -164,37 +174,40 @@ For **each block**, spawn **one** read-only background subagent in parallel usin
 
 Each subagent reads [`bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.md), loads only the domain catalogs (`frontend`, `backend`, `database`, `testing`) matching the block's changed files, skips rule IDs already verified by `run-checks.py`, and inspects the **actual diff** in two passes (`[issue]` first, `[style]` second).
 
-3. **Diff simplifier (`> 150` production LOC trigger):** Measure the unit's uncommitted production LOC via `git -C "$WORKTREE_PATH" diff --numstat` plus untracked production files (same exclusions as `3d`). When `> 150` production LOC, spawn **one** read-only subagent in parallel with step 2 using [references/diff-simplifier-subagent.md](references/diff-simplifier-subagent.md) (runs [`bmo-diff-simplifier`](../bmo-diff-simplifier/SKILL.md)). Skip when `≤ 150`.
+3. **Diff simplifier (`> 150` production LOC trigger):** Measure the unit's uncommitted production LOC via `git -C "$WORKTREE_PATH" diff --numstat` plus untracked production files (same exclusions as `3e`). When `> 150` production LOC, spawn **one** read-only subagent in parallel with step 2 using [references/diff-simplifier-subagent.md](references/diff-simplifier-subagent.md) (runs [`bmo-diff-simplifier`](../bmo-diff-simplifier/SKILL.md)). Skip when `≤ 150`.
+
+4. **Comments ([`bmo-no-comments`](../bmo-no-comments/SKILL.md)):** spawn **one** read-only subagent in parallel with step 2. Its prompt is [`../bmo-no-comments/references/comment-hunter.md`](../bmo-no-comments/references/comment-hunter.md) verbatim, scoped to `Un`'s uncommitted diff in `WORKTREE_PATH`.
 
 **Await** all subagent results before continuing. (If the host has no subagent tool, run `bmo-block-reviewer` and, when triggered, `bmo-diff-simplifier` sequentially inline.)
 
-**Done for 3b:** `run-checks.py` exited `0` (or explicit `unavailable` fallback recorded); every digest block has a reviewer verdict with `Catalog:` populated; and `bmo-diff-simplifier` returned a cut plan or `lean` verdict whenever production LOC exceeded `150`.
+**Done for 3c:** `run-checks.py` exited `0` (or explicit `unavailable` fallback recorded); every digest block has a reviewer verdict with `Catalog:` populated; `bmo-diff-simplifier` returned a cut plan or `lean` verdict whenever production LOC exceeded `150`; and the comment hunter returned a verdict for every comment the unit adds.
 
-### 3c — Apply review fixes & feasible simplifications
+### 3d — Apply review fixes & feasible simplifications
 
 1. Merge findings from all block reviewers, prioritizing `[issue]` findings before `[style]` findings.
-2. **Feasibility-check simplifications (when `bmo-diff-simplifier` ran):** Verify each proposed cut against upstream/sibling source, typecheck/lint rules, and accessibility/visual constraints. Adopt `low`-fragility cuts; adopt `medium`-fragility cuts only when verified against repo tests/lint without private-internal coupling; reject `high`-fragility cuts with a one-line reason.
-3. **Apply** every `[issue]` fix, actionable `[style]` fix, and accepted simplification in the orchestrator, same unit scope, only under `WORKTREE_PATH`. Keep fixes proportional—prefer local edits over adding new helper modules or fallback frameworks.
-4. Re-run the **narrowest verification** from the plan/deliver step when edits touched behavior or structure.
+2. **Comment verdicts:** check and apply the comment hunter's report per `bmo-no-comments` steps 2–3.
+3. **Feasibility-check simplifications (when `bmo-diff-simplifier` ran):** Verify each proposed cut against upstream/sibling source, typecheck/lint rules, and accessibility/visual constraints. Adopt `low`-fragility cuts; adopt `medium`-fragility cuts only when verified against repo tests/lint without private-internal coupling; reject `high`-fragility cuts with a one-line reason.
+4. **Apply** every `[issue]` fix, actionable `[style]` fix, and accepted simplification in the orchestrator, same unit scope, only under `WORKTREE_PATH`. Keep fixes proportional—prefer local edits over adding new helper modules or fallback frameworks.
+5. Re-run the **narrowest verification** from the plan/deliver step when edits touched behavior or structure.
 
-**Done for 3c:** Every `[issue]` and actionable `[style]` finding is fixed or deferred with a reason; every `bmo-diff-simplifier` cut is applied or rejected with a verified reason; edits landed only under `WORKTREE_PATH`; verification re-ran when behavior or structure changed.
+**Done for 3d:** Every `[issue]` and actionable `[style]` finding is fixed or deferred with a reason; every `bmo-diff-simplifier` cut is applied or rejected with a verified reason; every accepted comment verdict is applied; edits landed only under `WORKTREE_PATH`; verification re-ran when behavior or structure changed.
 
-### 3d — Commit unit (`bmo-commit`)
+### 3e — Commit unit (`bmo-commit`)
 
 1. Read [`bmo-commit`](../bmo-commit/SKILL.md).
 2. Stage **only** files changed for **`Un`** in that repo's **WORKTREE_PATH** (`git -C "$WORKTREE_PATH" add <paths>` or shell `cwd` = `WORKTREE_PATH`). This builder **explicitly authorizes** staging for the completed unit.
 3. **Pre-commit LOC gate (hard cap 400 production LOC):** Run `git -C "$WORKTREE_PATH" diff --cached --numstat` and sum added+deleted lines across production files (excluding `*.test.*`, `*.spec.*`, lockfiles, snapshots, `*.svg`, and generated files). If the total exceeds **400** production LOC without prior user approval for an oversized slice, unstage the uncoupled files into `Un+1` (commit `Un` at ≤ 400 production LOC, then deliver `Un+1` on `${BRANCH}-u<n+1>`) or **stop and ask the user** before committing.
 4. Run `/bmo-commit` on that worktree's index. If the index is empty after staging, stop and report. Do not skip commit silently. Status `stopped`.
 
-**Done for 3d:** Staged production LOC verified ≤ 400 (or explicitly user-approved); each worktree in scope for `Un` has a new commit (hash from `git -C "$WORKTREE_PATH" log -1`); no commit was created in any `REPO_ROOT`. Or this run stopped because the index was empty.
+**Done for 3e:** Staged production LOC verified ≤ 400 (or explicitly user-approved); each worktree in scope for `Un` has a new commit (hash from `git -C "$WORKTREE_PATH" log -1`); no commit was created in any `REPO_ROOT`. Or this run stopped because the index was empty.
 
-### 3e — Advance
+### 3f — Advance
 
 - Mark `Un` complete in run context.
 - If more units remain → next iteration at **3a** for `Un+1`.
 - If `Un` was the last unit → go to [Phase 4](#phase-4--done).
 
-**Hard rule:** Never start `Un+1` in the same deliver sub-step as `Un` without completing **3b → 3c → 3d** for `Un` first.
+**Hard rule:** Never start `Un+1` in the same deliver sub-step as `Un` without completing **3c → 3d → 3e** for `Un` first.
 
 ---
 
@@ -229,7 +242,7 @@ When every recorded check is green on the committed `HEAD` of every affected wor
 When any check is red, the red set from this pass is the next implementation unit:
 
 1. Append `Un+1` to the plan file, using the plan's existing unit headings. **Scope in** is every check that exited non-zero on this pass, including the command output. **Verification (narrowest)** is those same commands, in the worktree they failed in, each exiting 0.
-2. Run [Phase 3](#phase-3--per-unit-delivery-loop) for that unit only: **3a → 3b → 3c → 3d**. Autopilot applies. Isolation still holds.
+2. Run [Phase 3](#phase-3--per-unit-delivery-loop) for that unit only: **3b → 3c → 3d → 3e**. Autopilot applies. Isolation still holds.
 3. Re-run each command that was red this pass on the new `HEAD`. All exit 0 → run this step again from the top (full check set). Any of them still red with the same test name or error → status `stopped`. Report the command and output. Leave that failure without another unit, and leave the PR unopened. A new test name or error is the next pass.
 
 **Done for 4b:** Every recorded check exited 0 on the committed `HEAD` of each affected `WORKTREE_PATH`. No PR exists yet for this run.
@@ -243,7 +256,8 @@ After 4b is green:
    - **Single-unit repo (`1` unit):** Run `bmo-pr` on `$BRANCH` in `WORKTREE_PATH` (it owns evidence, draft, merge-risk + reviewed pre-publish fixes, push, and ready-for-review PR creation).
    - **Multi-unit repo (`2+` units — stacked by default):** If Phase 4a/4b added a fix commit on the tip that belongs to an earlier slice, rebase the stack with `git rebase --update-refs` (see [`bmo-git-stack-update-refs-push`](../bmo-git-stack-update-refs-push/SKILL.md)) first, then run `bmo-stack-prs` from the stack tip (`${BRANCH}-u<k>`) in `WORKTREE_PATH` (it owns per-slice evidence, drafts, merge-risk + reviewed pre-publish fixes, push, and bottom-up PR creation).
 3. **Builder overrides on every PR:** Keep `GIT_ROOT` = `WORKTREE_PATH` (authorizing path-scoped `git add <exact-fix-paths>` + `bmo-commit` for any `bmo-pr` Step 5 `[code]` fix); feed real trade-offs from each unit's `## Review digest` into `## Decisions`; append `Refs [IDENTIFIER]` (or `Closes #<n>` on the final slice when appropriate) only when the identifier came from an issue tracker; **label `agent-built`** when the repo has that exact label (`gh label list --search agent-built`: `--label agent-built` on create, `--add-label agent-built` on update; otherwise open without the flag and record `agent-built label not in repo` on the 4d **PRs** line—leave label creation to maintainers).
-4. Record each PR's URL and its evidence result per repo in run context.
+4. **Checks manifests:** pass the plan path to `bmo-pr` / `bmo-stack-prs`. Its evidence step reruns the verifier's scenario, and `## Verification` is the criterion table from each unit's manifest.
+5. Record each PR's URL and its evidence result per repo in run context.
 
 If a Step 5 post-fix check, push, or `gh` fails for a repo, stop without pushing or opening that PR and report it in the 4d summary. Do not fail silently.
 
@@ -273,7 +287,7 @@ Output:
 [What we changed and why it resolves the problem. 2–4 bullets max.]
 
 ## Verification
-[4b check commands and exit codes, plus any 4c re-check after a Step 5 fix, per repo.]
+[Per criterion: its check, red on base, green on HEAD (from the manifests). Then the 4b check commands and exit codes, plus any 4c re-check after a Step 5 fix, per repo.]
 ```
 
 If the handoff included a triage verdict, append:
@@ -293,13 +307,14 @@ Set run status to `done`.
 
 | Child skill | Normal behavior | Under this builder |
 |-------------|-----------------|---------------------|
-| `bmo-step-deliver` | Pause after each unit; wait for user `continue` | **Autopilot:** after 3b–3d, immediately start next unit. No user message required. |
-| `bmo-step-deliver` | Commit only on explicit user ask or `continue` | **Autopilot:** 3d commits each completed unit after review fixes |
-| `bmo-commit` | Default: commit staged only; no `git add` | **Autopilot:** orchestrator may `git add` exact paths for the current unit (3d) or a `bmo-pr` Step 5 `[code]` fix before commit |
+| `bmo-step-deliver` | Pause after each unit; wait for user `continue` | **Autopilot:** after 3c–3e, immediately start next unit. No user message required. |
+| `bmo-step-deliver` | Verify with the narrowest proof it picks | **Checks first:** `Un` is verified by the `bmo-verifier` checks from 3a, kept byte-identical, plus any narrow tests the implementation adds |
+| `bmo-step-deliver` | Commit only on explicit user ask or `continue` | **Autopilot:** 3e commits each completed unit after review fixes |
+| `bmo-commit` | Default: commit staged only; no `git add` | **Autopilot:** orchestrator may `git add` exact paths for the current unit (3e) or a `bmo-pr` Step 5 `[code]` fix before commit |
 | `bmo-step-planner` | Planning only | Unchanged. Still no code in Phase 1. |
 | `bmo-pr` / `bmo-stack-prs` | User invokes separately | **Autopilot:** Phase 4c runs `bmo-pr` (1 unit) or `bmo-stack-prs` (2+ units, default) per affected repo worktree after 4b is green—letting Step 5/§5 finish reviewed pre-publish fixes and checks before Step 6/§6 pushes and opens PRs |
 
-Single-unit plans: still run **3b → 3c → 3d** once, then Phase 4.
+Single-unit plans: still run **3a → 3e** once, then Phase 4.
 
 Multi-repo plans: commit **per git root** per unit; never commit repo B because repo A was committed in the same unit unless both were in scope for `Un`.
 
@@ -316,7 +331,7 @@ Multi-repo plans: commit **per git root** per unit; never commit repo B because 
 | Plan revision needed mid-flight | Update plan file **Revision** section per `bmo-step-deliver`, restate scope, then continue current or next unit |
 | User interrupts with "stop" / "abort" | Halt; summarize done vs remaining units. Status `stopped` |
 | Final quality check finds issues | Fix, verify, and commit before the 4b checks |
-| A 4b check is red | Append one plan unit for the red set and run Phase 3 (3a–3d), then re-run 4b. Open the PR only after every recorded check exits 0 |
+| A 4b check is red | Append one plan unit for the red set and run Phase 3 (3b–3e), then re-run 4b. Open the PR only after every recorded check exits 0 |
 | The same check failure remains after that unit's commit | Stop. Status `stopped`. Report the command and output. Leave the PR unopened |
 | Step 5 post-fix check is red in 4c | Stop without pushing or opening that repo's PR; report command and output in the 4d summary; other repos' PRs still proceed |
 | PR push or `gh` fails | Report in the 4d summary; other repos' PRs still proceed |
