@@ -72,7 +72,7 @@ Apply on every diff during Pass 2.
 - **[remove-redundant-type-checks]** Collapse redundant `typeof` branches when a single coercion handles every input case equivalently.
 - **[no-redundant-membership-guards]** Rely on the callback's declared type when iterating items produced from a canonical list; omit secondary `.includes()` checks.
 - **[remove-refactor-leftovers]** Delete unused parameters, dead wiring, and leftover inline objects after changing an implementation approach.
-- **[comment-keep-list]** Every comment the diff adds fits the keep-list in [`../bmo-no-comments/references/comment-hunter.md`](../bmo-no-comments/references/comment-hunter.md). A comment that explains our own code is a finding: delete it, and name the rename, extraction, or type that makes the code clear without it. Skip this rule when the parent runs `bmo-no-comments` on the same diff.
+- **[comment-keep-list]** When the diff adds or edits comments (and the parent isn't running `bmo-no-comments`), read [`../bmo-no-comments/references/comment-hunter.md`](../bmo-no-comments/references/comment-hunter.md) and flag any comment off its keep-list (delete it, and name the rename, extraction, or type that makes the code clear without it).
 
 ---
 
