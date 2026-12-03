@@ -13,6 +13,10 @@ const hooksDest = path.join(cursorRoot, "hooks");
 const hooksSrc = path.join(packageRoot, "hooks");
 const hookFiles = ["pr-checks.md", "pr-checks.py", "no-media-hosting.py"];
 const retiredSkills = ["bmo-linear-pipeline", "bmo-review-report"];
+const retiredFiles = [
+  "bmo-block-reviewer/checks/rules/universal/comment-regex-patterns.yml",
+  "bmo-block-reviewer/checks/rule-tests/comment-regex-patterns-test.yml",
+];
 
 const skills = fs
   .readdirSync(packageRoot, { withFileTypes: true })
@@ -35,6 +39,14 @@ for (const retired of retiredSkills) {
   const retiredPath = path.join(targetRoot, retired);
   if (fs.existsSync(retiredPath)) {
     fs.rmSync(retiredPath, { recursive: true, force: true });
+    console.log(`  - removed retired ${retired}`);
+  }
+}
+
+for (const retired of retiredFiles) {
+  const retiredPath = path.join(targetRoot, retired);
+  if (fs.existsSync(retiredPath)) {
+    fs.rmSync(retiredPath, { force: true });
     console.log(`  - removed retired ${retired}`);
   }
 }

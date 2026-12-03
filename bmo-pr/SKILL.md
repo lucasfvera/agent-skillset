@@ -47,6 +47,7 @@ Run the repository's `lint`, `typecheck`, and `test` commands on the committed `
 ## 3. Record evidence when behavior is observable
 
 - **Observable behavior:** the change alters something a person can see by running the system, such as a page, copy, a request's response, stored data, CLI output, or logs. A server-only change counts too (a refused request, a row written or not). Read [`../bmo-record-evidence/SKILL.md`](../bmo-record-evidence/SKILL.md) and follow it from step 1. It records before/after video, stills, and assertions, then uploads media through [`attach-media.md`](attach-media.md).
+- **Checks manifest:** when the plan has a `bmo-verifier` **Checks** manifest for this branch's unit and it wrote `$OUT/scenario.json`, `bmo-record-evidence` runs that scenario as written. It skips writing its own (its steps 2–3), so the recording proves the same criteria the implementation was built against.
 - **Nothing observable:** for example docs, types only, or test-only changes. Put short behavior or test proof under `## Verification` in Step 4.
 
 **Done:** Media is ready per `attach-media.md` for `## Screenshots & recordings` (uploaded via Path B, or referenced for Step 6 `--attach` via Path A), or `## Verification` has the `Skipped` or `Blocked` line `bmo-record-evidence` wrote, or the change has nothing observable and goes straight to Step 4.
@@ -86,6 +87,7 @@ Within those constraints, match repository convention in order: (1) explicit use
    ## Verification
    - **Before:** <prior observed output or failing behavior>
    - **After:** <assertion counts from Step 3 (or replace Before/After with Step 3's `Skipped`/`Blocked` line); unit-test proof only when Step 3 found nothing observable>
+   <With a checks manifest, omit ## Verification here and place it at the top level right after the opening sentences and stack line (see Pruning rules).>
 
    </details>
 
@@ -101,7 +103,8 @@ Within those constraints, match repository convention in order: (1) explicit use
    - **Screenshots & recordings:** Place every screen recording and screenshot at the top level under `## Screenshots & recordings` (outside `More details`, at the same heading level as `## Merge risk`). Omit the entire `## Screenshots & recordings` section when the PR has no screen recordings or screenshots (including when capture was `Skipped` or `Blocked`).
    - **Accordion (`More details`):** Leave a blank line after `</summary>` and before `</details>` so GitHub renders Markdown inside it; omit the `<details>` block when none of sketch, `## Decisions`, or `## Verification` apply.
    - **Decisions:** Write plain-English trade-offs only (`Choice over alternative — why`), max 3 short bullets (≤ 20 words each), free of file lists, symbol names, or exit codes. Omit `## Decisions` when no real alternative was rejected.
-   - **Verification:** Use what Step 3 produced: the per-side assertion counts, or its `Skipped` or `Blocked` line. Only when Step 3 found nothing observable, write unit-test or behavior proof instead. Keep it to 1–2 short lines inside `More details`; omit `**Before:**` on net-new additions.
+   - **Verification (with a checks manifest):** Reviewers read this before the code, so place `## Verification` at the top level, right after the opening sentences (and the `Part i of k` stack line, if any), as a table: `| Criterion | Check | Before | After |`. One row per criterion, in plain words: the check is the test name or scenario label, Before is the base result the manifest recorded (red or green-on-base parity), After is the result on `HEAD`. List criteria recorded as already true, not checkable, or skipped below the table, one line each. Place any Step 3 or `attach-media.md` `Skipped` or `Blocked` line directly below the table — never add a second `## Verification` inside `More details`.
+   - **Verification (without a checks manifest):** Place `## Verification` inside `More details`. Use what Step 3 produced: the per-side assertion counts, or its `Skipped` or `Blocked` line. Only when Step 3 found nothing observable, write unit-test or behavior proof instead. Keep it to 1–2 short lines; omit `**Before:**` on net-new additions.
    - Omit raw shell command invocations, CLI flags, exit-code logs, file-by-file walkthroughs, and `N/A` placeholder sections.
    - Keep prose direct and free of tool-marketing footers.
    - When updating an open PR after new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.

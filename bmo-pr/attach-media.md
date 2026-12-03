@@ -11,7 +11,7 @@ Use the first one that is available:
 - **Path A — `gh` 2.99.0 or later:** `gh pr create --help | grep -q -- '--attach' && gh auth status`
 - **Path B — `gh image` extension:** `gh extension list | grep -q gh-image && gh auth status`
 
-When neither is available, write `- **Screenshots/Recording:** Skipped — no PR attachment upload path (needs gh 2.99+ or gh-image)` under `## Verification` (inside `More details`), omit `## Screenshots & recordings`, mention it in the chat summary, and stop reading this file.
+When neither is available, write `- **Screenshots/Recording:** Skipped — no PR attachment upload path (needs gh 2.99+ or gh-image)` under `## Verification` (placed per [`SKILL.md`](SKILL.md)), omit `## Screenshots & recordings`, mention it in the chat summary, and stop reading this file.
 
 **Done:** Path A or Path B is chosen, or a `Skipped` line is in `## Verification`.
 

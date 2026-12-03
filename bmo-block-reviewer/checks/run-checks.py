@@ -551,7 +551,7 @@ def self_test() -> int:
         profs = detect_profiles(root)
         assert profs == list(ALL_PROFILES), profs
         _, full_ids, partial_ids = materialize_rules(profs, root / "mat")
-        assert len(full_ids) + len(partial_ids) == 40, (len(full_ids), len(partial_ids))
+        assert len(full_ids) + len(partial_ids) == 39, (len(full_ids), len(partial_ids))
         assert not (set(full_ids) & set(partial_ids))
 
     # 5. Run ast-grep test on all bundled rules
