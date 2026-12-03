@@ -148,13 +148,12 @@ Spawn one fresh subagent with your host's subagent tool per affected repo, rende
 ### 3b — Deliver one unit (`bmo-step-deliver`)
 
 1. Read [`bmo-step-deliver`](../bmo-step-deliver/SKILL.md).
-2. Implement **exactly `Un`** (including its unit/integration tests; never split tests into a separate unit) in each repo's **WORKTREE_PATH** from Phase 2.
-3. Implement until every check in `Un`'s **Checks** manifest exits 0. Locked files stay byte-identical (`git hash-object <path>` matches the manifest). When a check looks wrong, spawn a fresh subagent with [references/verifier-dispute.md](references/verifier-dispute.md) and follow its ruling. A locked file changes only through a **rewrite** ruling. Add any extra narrow tests the implementation needs per that skill.
-4. Produce **How to run** and the mandatory **`## Review digest`** (including **Decisions & backing docs**, **Failure modes & boundary risks**, and **Unverified gaps**) with blocks **Block A**, **Block B**, …
+2. Implement **exactly `Un`** in each repo's **WORKTREE_PATH** from Phase 2 until every check in `Un`'s **Checks** manifest exits 0. Locked files stay byte-identical (`git hash-object <path>` matches the manifest). When a check looks wrong, spawn a fresh subagent with [references/verifier-dispute.md](references/verifier-dispute.md) and follow its ruling. A locked file changes only through a **rewrite** ruling. Add any extra narrow tests the implementation needs per that skill, in the same unit.
+3. Produce **How to run** and the mandatory **`## Review digest`** (including **Decisions & backing docs**, **Failure modes & boundary risks**, and **Unverified gaps**) with blocks **Block A**, **Block B**, …
 
 Do not wait for the user to type `continue` before the review sub-phase. This builder supplies autopilot `continue` (see [Overrides](#overrides-to-child-skills)).
 
-**Done for 3b:** The review digest lists every changed file in some block; every check in `Un`'s manifest exits 0 and every locked file's hash matches; every digest path is under a recorded `WORKTREE_PATH`; `git -C "$REPO_ROOT" diff --name-only` and `git -C "$REPO_ROOT" diff --cached --name-only` show no implementation files; verification ran.
+**Done for 3b:** The review digest lists every changed file in some block; every check in `Un`'s manifest exits 0 and every locked file's hash matches; every digest path is under a recorded `WORKTREE_PATH`; `git -C "$REPO_ROOT" diff --name-only` and `git -C "$REPO_ROOT" diff --cached --name-only` show no implementation files.
 
 ### 3c — Deterministic pre-scan, parallel block review & diff simplification
 
@@ -178,7 +177,7 @@ Each subagent reads [`bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.
 
 4. **Comments ([`bmo-no-comments`](../bmo-no-comments/SKILL.md)):** spawn **one** read-only subagent in parallel with step 2. Its prompt is [`../bmo-no-comments/references/comment-hunter.md`](../bmo-no-comments/references/comment-hunter.md) verbatim, scoped to `Un`'s uncommitted diff in `WORKTREE_PATH`.
 
-**Await** all subagent results before continuing. (If the host has no subagent tool, run `bmo-block-reviewer` and, when triggered, `bmo-diff-simplifier` sequentially inline.)
+**Await** all subagent results before continuing. (If the host has no subagent tool, run `bmo-block-reviewer`, `bmo-no-comments`, and, when triggered, `bmo-diff-simplifier` sequentially inline.)
 
 **Done for 3c:** `run-checks.py` exited `0` (or explicit `unavailable` fallback recorded); every digest block has a reviewer verdict with `Catalog:` populated; `bmo-diff-simplifier` returned a cut plan or `lean` verdict whenever production LOC exceeded `150`; and the comment hunter returned a verdict for every comment the unit adds.
 
@@ -188,7 +187,7 @@ Each subagent reads [`bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.
 2. **Comment verdicts:** check and apply the comment hunter's report per `bmo-no-comments` steps 2–3.
 3. **Feasibility-check simplifications (when `bmo-diff-simplifier` ran):** Verify each proposed cut against upstream/sibling source, typecheck/lint rules, and accessibility/visual constraints. Adopt `low`-fragility cuts; adopt `medium`-fragility cuts only when verified against repo tests/lint without private-internal coupling; reject `high`-fragility cuts with a one-line reason.
 4. **Apply** every `[issue]` fix, actionable `[style]` fix, and accepted simplification in the orchestrator, same unit scope, only under `WORKTREE_PATH`. Keep fixes proportional—prefer local edits over adding new helper modules or fallback frameworks.
-5. Re-run the **narrowest verification** from the plan/deliver step when edits touched behavior or structure.
+5. Re-run `Un`'s manifest checks and narrow tests when edits touched behavior or structure.
 
 **Done for 3d:** Every `[issue]` and actionable `[style]` finding is fixed or deferred with a reason; every `bmo-diff-simplifier` cut is applied or rejected with a verified reason; every accepted comment verdict is applied; edits landed only under `WORKTREE_PATH`; verification re-ran when behavior or structure changed.
 
