@@ -1,6 +1,6 @@
 ---
 name: bmo-step-planner
-description: Authors a sliced markdown implementation plan with U1/U2+ units, narrow verification, rollback seams, and review handoff hints.
+description: Authors a sliced markdown implementation plan with U1/U2+ units, observable acceptance criteria, narrow verification, rollback seams, and review handoff hints.
 disable-model-invocation: true
 ---
 
@@ -62,7 +62,7 @@ Use this structure; keep prose tight.
 
 ### U1 — <short name (Part 1 of k)>
 - **Scope in (vertical slice + tests):** …
-- **Acceptance criteria:** one observable behavior per line, true once this unit lands and false (or absent) before it, e.g. “A customer whose order has shipped sees no Cancel button on the order page”
+- **Acceptance criteria:** one observable behavior per line, true once this unit lands and false (or absent) before it — or marked `(parity)` for behavior-preserving refactors that must stay true on both sides. Whenever a unit introduces a new surface (exported function, route, CLI command, or page), name its exact identifier and signature or path so checks test the planned contract (e.g. “A customer whose order has shipped sees no Cancel button on `/orders/:id`” or “`formatTotal(cents, currency)` returns `$12.34` (parity)”).
 - **Scope out:** …
 - **Estimated production LOC:** ~<N> LOC (excluding tests/codegen/locks/SVGs; target ~100–200, hard cap 400)
 - **Likely touchpoints (tentative):** paths or packages
@@ -81,7 +81,7 @@ Attach **bmo-step-deliver** for execution (or run via **bmo-builder** for stacke
 ## Quality bar
 
 - Each **U*** maps to **one reviewable vertical slice (with its tests)** targeting ~100–200 production LOC (hard cap 400; never “misc fixes” or a test-only follow-up PR).
-- Every acceptance criterion names something a test or a person can observe: a screen, a response, a stored row, an output. Under **bmo-builder**, `bmo-verifier` turns each one into a check before implementation.
+- Every acceptance criterion names something a test or a person can observe (a screen, a response, a stored row, an output), marks preserved refactor behavior `(parity)`, and names any newly introduced exported surface or signature. Under **bmo-builder**, `bmo-verifier` turns each one into a check before implementation.
 - Verification lines must respect **correct workspace** (prefer `yarn --cwd "<absolute-path>"` in multi-root setups).
 - Call out **multi-git-root** work: which unit belongs to which repo and that **commits need explicit approval per repo** during manual delivery.
 

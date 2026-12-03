@@ -24,18 +24,24 @@ A fresh-context subagent, the **comment hunter**, judges the comments. Its fresh
 
    **Done:** The report has a verdict line for every in-scope comment.
 
-2. **Check the report.** Reject a verdict that touches a comment outside the scope, deletes a keep-list comment, or names a RESHAPE or ENCODE symbol that isn't in the diff. For a KEEP on keep-list entry 2 that rests on `IMPORTANT` or `do not remove` alone, trace the named symbol yourself. When the claim doesn't hold, the comment is a DELETE.
+2. **Check the report.** Validate every verdict before applying it:
+   - Comment outside scope → **drop** (leave untouched).
+   - `DELETE`, `RESHAPE`, or `ENCODE` targeting a valid keep-list comment → **reclassify as `KEEP <entry>`**.
+   - `RESHAPE` or `ENCODE` naming a symbol outside the diff → **re-target** to the in-diff symbol when one exists; otherwise reclassify `RESHAPE` as `DELETE` (if the comment only narrates) or `KEEP`/`REVIEW`, and reclassify `ENCODE` as an open rule (leave the comment per step 3).
+   - `KEEP` on keep-list entry 2 resting on `IMPORTANT` or `do not remove` alone → trace the named symbol yourself; if the claim doesn't hold, reclassify as `DELETE` (or `REVIEW` if unverifiable).
 
-   **Done:** Every verdict is accepted or rejected with a one-line reason.
+   **Done:** Every verdict is accepted, reclassified, or dropped with a one-line reason.
 
 3. **Apply.**
    - DELETE: remove the comment.
    - RESHAPE: remove the comment and make the smallest rename, extraction, type, or constant change in scope that makes the behavior obvious.
-   - ENCODE: add the guard the report named (a shared constant, a type, a test, or a lint rule), then remove the comment. When the guard is out of scope or bigger than the change itself, keep the comment (preferring an issue link per keep-list entry 4) and list the rule as open in the report.
+   - ENCODE: add the guard the report named (a shared constant, a type, a test, or a lint rule), then remove the comment. When the guard is out of scope or bigger than the change itself, keep the comment (linking an existing issue per keep-list entry 4 when one exists—never invent a placeholder issue link) and list the rule as open in the report.
    - REVIEW and KEEP: leave the comment.
 
    Re-run the narrowest verification when a RESHAPE or ENCODE changed code.
 
    **Done:** Every accepted DELETE, RESHAPE, and encoded ENCODE comment is gone from the diff; every out-of-scope ENCODE comment is kept and listed as an open rule; verification re-ran after any code change.
 
-4. **Report.** Counts per verdict, each RESHAPE and ENCODE with its symbol, open rules, and REVIEW comments with the rule each claims.
+4. **Report.** Counts per verdict, each RESHAPE and ENCODE with its in-diff symbol, open rules, and REVIEW comments with the rule each claims.
+
+   **Done:** Report lists counts per verdict, every applied RESHAPE and ENCODE with its in-diff symbol, all open ENCODE rules, and all REVIEW comments with their claimed rules.

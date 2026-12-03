@@ -27,13 +27,13 @@ It always exits `0`. Each line is `ok` or `missing`, and each missing line says 
 
 A missing `ffmpeg` or upload path never stops the run: videos stay `.webm`, or the media stays in `$OUT` and the PR gets the `Skipped` line from `attach-media.md`.
 
-Run it once without `--scenario` before step 3, and again with it before step 4.
+Run it once without `--scenario` before step 3 (skip this first call when reusing an existing verifier `$OUT/scenario.json`), and again with `--scenario "$OUT/scenario.json"` before step 4.
 
 **Done:** The verdict is `ready`, or a `Skipped` or `Blocked` line naming the missing line is recorded.
 
 ## 2. Pick the mode and observables
 
-When `$OUT/scenario.json` came from `bmo-verifier` (its file hash is listed in the plan's **Checks** manifest), use it as written: skip steps 2 and 3 and go to step 4. Its checks already ran on the base commit, so the mode is **red → green** for a bug, **after-only** for a feature, and **parity** for a refactor.
+When `$OUT/scenario.json` came from `bmo-verifier` (its file hash is listed in the plan's **Checks** manifest), use it as written: **still run step 2** to pick the recording mode (including **stills** and the `--video off` rule for server-only outcomes below), then **skip step 3** (authoring) and go to step 4. In step 4, **red → green** and **parity** modes still record `--side before` (with video unless `--video off` applies), because `bmo-verifier` ran with `--video off`.
 
 | Change | Mode | Done when |
 |---|---|---|

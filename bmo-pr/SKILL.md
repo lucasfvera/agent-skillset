@@ -31,23 +31,24 @@ Give the reviewer what the diff cannot: why the change exists, any rejected alte
    When `origin/<branch>` exists, verify `git merge-base --is-ancestor origin/<branch> HEAD`; on divergence, stop early and report so the user can reconcile before checks or edits.
 2. Read commit bodies before the diff for motivation, then verify every claim against the code (including deleted lines when fixing a bug).
 3. **Slice size (hard cap 400 production LOC):** Compute production LOC via `git --no-pager diff --numstat <base_ref>...HEAD` (excluding tests, lockfiles, snapshots, SVGs, and generated code), keeping tests in the same PR as the code they verify. Target ~100–200 production LOC. Whenever **any** PR slice (standalone or stacked) exceeds **400 production LOC** without explicit user approval, **stop before publishing**, show the per-file LOC breakdown, and ask the user whether to split via [`bmo-stack-prs`](../bmo-stack-prs/SKILL.md) or approve the oversized PR (if approved, record why in one bullet under `## Decisions`).
+4. **Checks manifest (optional):** Accept an optional plan file path (and unit id when stacked) from the caller (`bmo-builder`, `bmo-stack-prs`, or user). When present, read the unit's **Checks** manifest (applying any **Revision** overrides for that unit) and note its `$OUT` evidence folder.
 
-**Done:** Remote divergence is ruled out; commit history, diff, production LOC count (≤ 400 or user-approved), and open PRs are checked; every claim planned for the body is verified in code.
+**Done:** Remote divergence is ruled out; commit history, diff, production LOC count (≤ 400 or user-approved), open PRs, and any checks manifest are inspected; every claim planned for the body is verified in code.
 
 ---
 
 ## 2. Run pre-PR checks
 
-Run the repository's `lint`, `typecheck`, and `test` commands on the committed `HEAD` per [`../hooks/pr-checks.md`](../hooks/pr-checks.md) until every present family exits `0` (skip only if every required check family already passed on this exact committed `HEAD` with a clean working tree).
+Run the repository's `lint`, `typecheck`, and `test` commands on the committed `HEAD` per [`../hooks/pr-checks.md`](../hooks/pr-checks.md) until every present family exits `0` (skip only if every required check family already passed on this exact committed `HEAD` with a clean working tree). When the plan has a **Checks** manifest for this branch's unit, also verify that every executable non-scenario check (unit, integration, or CLI command) in that manifest exited `0` on the committed `HEAD` (running any command not already covered by `pr-checks.md`) so the `After` column reflects `HEAD`.
 
-**Done:** All discovered check families exited `0` on the committed `HEAD`.
+**Done:** All discovered check families and any executable non-scenario manifest checks exited `0` on the committed `HEAD`.
 
 ---
 
 ## 3. Record evidence when behavior is observable
 
 - **Observable behavior:** the change alters something a person can see by running the system, such as a page, copy, a request's response, stored data, CLI output, or logs. A server-only change counts too (a refused request, a row written or not). Read [`../bmo-record-evidence/SKILL.md`](../bmo-record-evidence/SKILL.md) and follow it from step 1. It records before/after video, stills, and assertions, then uploads media through [`attach-media.md`](attach-media.md).
-- **Checks manifest:** when the plan has a `bmo-verifier` **Checks** manifest for this branch's unit and it wrote `$OUT/scenario.json`, `bmo-record-evidence` runs that scenario as written. It skips writing its own (its steps 2–3), so the recording proves the same criteria the implementation was built against.
+- **Checks manifest:** when the plan has a `bmo-verifier` **Checks** manifest for this branch's unit and it wrote `$OUT/scenario.json`, `bmo-record-evidence` still runs step 2 to pick the recording mode, skips authoring a new scenario (step 3), and runs the verifier's scenario as written in step 4 so the recording proves the same criteria the implementation was built against.
 - **Nothing observable:** for example docs, types only, or test-only changes. Put short behavior or test proof under `## Verification` in Step 4.
 
 **Done:** Media is ready per `attach-media.md` for `## Screenshots & recordings` (uploaded via Path B, or referenced for Step 6 `--attach` via Path A), or `## Verification` has the `Skipped` or `Blocked` line `bmo-record-evidence` wrote, or the change has nothing observable and goes straight to Step 4.
@@ -109,7 +110,7 @@ Within those constraints, match repository convention in order: (1) explicit use
    - Keep prose direct and free of tool-marketing footers.
    - When updating an open PR after new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.
 
-**Done:** Draft title and body file exist in a temporary path outside the repository, scaled shorter than the diff, with any screenshots or recordings at top-level `## Screenshots & recordings` (omitted when absent) and zero raw command dumps.
+**Done:** Draft title and body file exist in a temporary path outside the repository, scaled shorter than the diff, with top-level `## Verification` rendered as the criterion table when a checks manifest exists (and zero duplicate `## Verification` inside `More details`), any screenshots or recordings at top-level `## Screenshots & recordings` (omitted when absent), and zero raw command dumps.
 
 ---
 
