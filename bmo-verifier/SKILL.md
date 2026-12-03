@@ -27,13 +27,13 @@ Take the highest rung the repository supports:
 
 | The criterion is… | Check | How |
 |---|---|---|
-| Seen by a person (a page, copy, a flow) | **Recording scenario** with an `assert` per claim | [`../bmo-record-evidence/scenario-format.md`](../bmo-record-evidence/scenario-format.md); write `scenario.json` to `$OUT` |
+| Seen by a person (a page, copy, a flow) | **Recording scenario** with an `assert` per claim | Run `node "$SKILLS_DIR/bmo-record-evidence/record.mjs" --check --out "$OUT" [--base-url "$BASE_URL"]` first; on `recording: ready`, follow [`../bmo-record-evidence/scenario-format.md`](../bmo-record-evidence/scenario-format.md) and write `scenario.json` to `$OUT` |
 | Server or data behavior (a stored row, a refused request, a query result) | **Integration test** against a real database | [`../bmo-integration-tests/SKILL.md`](../bmo-integration-tests/SKILL.md), using the repo's existing harness |
 | Pure logic (a formatter, a mapping, a rule) | **Unit test** | The repo's test runner and file conventions |
 
-When a rung's harness is missing (no integration setup, no runnable app), drop one rung and say which harness was missing. A criterion seen by a person can take both a scenario and an integration test when the data behind the screen is the risky part.
+When a rung's harness is missing (`record.mjs --check` returns `recording: skipped` or `recording: blocked`, no integration setup, or no runnable app), drop one rung and say which harness was missing. When the repo has no test runner or the unit is non-executable (docs or config only), use a direct shell/CLI check if one can test the criterion; otherwise record `no test runner / non-executable unit — skipped` in the manifest rather than inventing a harness. A criterion seen by a person can take both a scenario and an integration test when the data behind the screen is the risky part.
 
-**Done:** Every checkable criterion has a check type, and every dropped rung names the missing harness.
+**Done:** Every checkable criterion has a check type (or an explicit `no test runner / non-executable unit — skipped` entry), and every dropped rung names the missing harness.
 
 ## 3. Write the checks
 
@@ -46,24 +46,34 @@ When a rung's harness is missing (no integration setup, no runnable app), drop o
 
 ## 4. Prove each check red
 
-Run every check on the current code. For a scenario, run `record.mjs` with `--video off` on the current commit. A check is **red** when it fails for the reason the criterion predicts: a failed assertion, a missing element, a refused request. When the plan introduces the surface, a missing export or route counts as red only for the surface the plan names.
+Run every executable check on the current code. For a scenario, run:
 
-A check that passes is either wrong or proves the behavior already exists. Fix a wrong check and run it again. When the behavior truly exists, report that criterion as already true.
+```bash
+node "$SKILLS_DIR/bmo-record-evidence/record.mjs" --scenario "$OUT/scenario.json" --side before --out "$OUT" --video off [--base-url "$BASE_URL"]
+```
 
-**Done:** Every check ran on the current code and is red for its predicted reason, or its criterion is reported as already true.
+Pass `--base-url "$BASE_URL"` when the scenario has browser steps. `record.mjs` always exits `0`, so inspect `$OUT/before.json` for its verdict.
+
+A check is **red** when it fails for the reason the criterion predicts: a non-zero test/CLI exit with a failed assertion or refused request, or for a scenario, `$OUT/before.json` showing `aborted != null` or `passed < total` on the predicted assertion/element. When the plan introduces the surface, a missing export or route counts as red only for the surface the plan names.
+
+**Behavior-preserving refactors (parity):** When the unit refactors existing behavior without changing observable outcomes, checks covering preserved behavior should pass on the base commit. Record them as **green on base (parity)** instead of `already true`; they must remain green after implementation.
+
+For non-parity criteria, a check that passes is either wrong or proves the behavior already exists. Fix a wrong check and run it again. When the behavior truly exists, report that criterion as already true.
+
+**Done:** Every executable check ran on the current code and is red for its predicted reason, recorded as **green on base (parity)** for a refactor criterion, or reported as already true; any non-executable / no-runner criterion is marked `no test runner / non-executable unit — skipped`.
 
 ## 5. Write the checks manifest
 
-Append a **Checks** section under the unit in the plan file:
+Append a **Checks** section under the unit in the plan file (when `Un` spans 2+ repos, label each heading `#### Checks (bmo-verifier — <repo>)`):
 
 ```markdown
 #### Checks (bmo-verifier)
-| Criterion | Check | Command | Red on base |
+| Criterion | Check | Command | Base result |
 |---|---|---|---|
-| <criterion text> | `<test name>` in `<path>`, or scenario step `<label>` | `<command>` | <one-line failure> |
+| <criterion text> | `<test name>` in `<path>`, or scenario step `<label>` | `<command>` | <one-line failure, `green on base (parity)`, or `no test runner / non-executable unit — skipped`> |
 
-**Locked files:** `<path>` `<git hash-object of the file>`, one per line, including `$OUT/scenario.json` when written.
-**Not checkable / already true / dropped rungs:** <one line each, or None>
+**Locked files:** `<path>` `<git hash-object of the file>`, one per line, including `$OUT/scenario.json` when written (or `None` if all criteria were skipped).
+**Not checkable / already true / dropped rungs / skipped:** <one line each, or None>
 ```
 
 **Done:** The manifest lists every criterion, and every locked file has its hash. Report the plan path back to the caller.

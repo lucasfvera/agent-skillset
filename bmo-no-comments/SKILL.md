@@ -16,7 +16,7 @@ Code explains itself through names, types, and tests. A comment earns its place 
 
 A fresh-context subagent, the **comment hunter**, judges the comments. Its fresh perspective is the point: the agent that wrote a comment believes it.
 
-**Scope:** the comment lines the caller's files or diff add or change. Without one, the diff of the working tree against the base branch (default `main`). Comments the diff leaves untouched stay out of scope, so a PR never grows into a cleanup of old code.
+**Scope:** the comment lines added or changed in the caller's files or diff, including untracked new files in the working tree. Without an explicit scope, inspect the working-tree diff against the base branch (default `main`) plus untracked new files. Untouched lines and untouched legacy files stay out of scope, so a PR never grows into a cleanup of old code.
 
 ## Steps
 
@@ -31,11 +31,11 @@ A fresh-context subagent, the **comment hunter**, judges the comments. Its fresh
 3. **Apply.**
    - DELETE: remove the comment.
    - RESHAPE: remove the comment and make the smallest rename, extraction, type, or constant change in scope that makes the behavior obvious.
-   - ENCODE: add the guard the report named (a shared constant, a type, a test, or a lint rule), then remove the comment. When the guard is out of scope or bigger than the change itself, remove the comment and list the rule as open in the report.
+   - ENCODE: add the guard the report named (a shared constant, a type, a test, or a lint rule), then remove the comment. When the guard is out of scope or bigger than the change itself, keep the comment (preferring an issue link per keep-list entry 4) and list the rule as open in the report.
    - REVIEW and KEEP: leave the comment.
 
    Re-run the narrowest verification when a RESHAPE or ENCODE changed code.
 
-   **Done:** Every accepted DELETE, RESHAPE, and ENCODE comment is gone from the diff, and verification re-ran after any code change.
+   **Done:** Every accepted DELETE, RESHAPE, and encoded ENCODE comment is gone from the diff; every out-of-scope ENCODE comment is kept and listed as an open rule; verification re-ran after any code change.
 
 4. **Report.** Counts per verdict, each RESHAPE and ENCODE with its symbol, open rules, and REVIEW comments with the rule each claims.

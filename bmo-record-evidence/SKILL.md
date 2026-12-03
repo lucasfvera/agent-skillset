@@ -22,8 +22,8 @@ node "$SKILLS_DIR/bmo-record-evidence/record.mjs" --check --out "$OUT" [--base-u
 It always exits `0`. Each line is `ok` or `missing`, and each missing line says what happens without it. The last line is the verdict:
 
 - `recording: ready` — go on.
-- `recording: blocked` — the app is down, a secret is unset, or `$OUT` isn't writable. Fix that line and run the check again. When the fix needs the user (an app whose env loads from a secret manager, a secret only they can load), write `- **Recording:** Blocked — <missing line>` under `## Verification` (inside `More details`), omit `## Screenshots & recordings`, put the exact command the user runs in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on. Once the user reports the command running, start again from step 1.
-- `recording: skipped` — Playwright or its Chromium is missing. Write `- **Recording:** Skipped — <missing line>` under `## Verification` (inside `More details`), omit `## Screenshots & recordings`, put the line's install hint in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on.
+- `recording: blocked` — the app is down, a secret is unset, or `$OUT` isn't writable. Fix that line and run the check again. When the fix needs the user (an app whose env loads from a secret manager, a secret only they can load), write `- **Recording:** Blocked — <missing line>` under `## Verification` (placed per [`../bmo-pr/SKILL.md`](../bmo-pr/SKILL.md)), omit `## Screenshots & recordings`, put the exact command the user runs in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on. Once the user reports the command running, start again from step 1.
+- `recording: skipped` — Playwright or its Chromium is missing. Write `- **Recording:** Skipped — <missing line>` under `## Verification` (placed per [`../bmo-pr/SKILL.md`](../bmo-pr/SKILL.md)), omit `## Screenshots & recordings`, put the line's install hint in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on.
 
 A missing `ffmpeg` or upload path never stops the run: videos stay `.webm`, or the media stays in `$OUT` and the PR gets the `Skipped` line from `attach-media.md`.
 
@@ -33,7 +33,7 @@ Run it once without `--scenario` before step 3, and again with it before step 4.
 
 ## 2. Pick the mode and observables
 
-When `$OUT/scenario.json` came from `bmo-verifier` (its file hash is listed in the plan's **Checks** manifest), use it as written: skip steps 2 and 3 and go to step 4. Its checks already ran red on the base, so the mode is **red → green** for a bug and **after-only** for a feature.
+When `$OUT/scenario.json` came from `bmo-verifier` (its file hash is listed in the plan's **Checks** manifest), use it as written: skip steps 2 and 3 and go to step 4. Its checks already ran on the base commit, so the mode is **red → green** for a bug, **after-only** for a feature, and **parity** for a refactor.
 
 | Change | Mode | Done when |
 |---|---|---|
@@ -82,7 +82,7 @@ Both sides use the same checkout and the same running app. Start with a clean wo
 
 ## 5. Add it to the PR
 
-1. Under `## Verification` (inside `More details`), write one line per side with its assertion counts, for example `**Before:** 1 of 3 assertions failed · **After:** 3 of 3 passed`.
+1. Under `## Verification` (placed per [`../bmo-pr/SKILL.md`](../bmo-pr/SKILL.md)), write one line per side with its assertion counts, for example `**Before:** 1 of 3 assertions failed · **After:** 3 of 3 passed`. When running from a `bmo-verifier` checks manifest, populate the criterion table in `bmo-pr` instead of adding a duplicate `## Verification` section.
 2. When videos or screenshots were produced, place them under top-level `## Screenshots & recordings` (outside `More details`) and upload them with [`../bmo-pr/attach-media.md`](../bmo-pr/attach-media.md). Put a one-line caption above each video, separated by a blank line so the video stays its own paragraph per `attach-media.md`: its side and what to watch for (for example "After: the case request fails, the retry screen shows, Retry loads the case"). Omit `## Screenshots & recordings` when no media is attached.
 
 When the user only wants to review the evidence (for example, on a merged PR), skip this step and give them the path to `$OUT/index.html`.

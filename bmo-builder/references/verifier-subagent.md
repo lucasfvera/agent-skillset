@@ -15,4 +15,4 @@ You are writing the checks for **one plan unit** before anyone implements it.
 - **Evidence folder (`$OUT`):** {{OUT}}
 - **Base URL of the running app (if any):** {{BASE_URL}}
 
-Return the plan path with the **Checks** manifest appended, or the list of criteria that aren't checkable.
+Return the plan path with the **Checks** manifest appended (labeled `#### Checks (bmo-verifier — <repo>)` when `{{UNIT_ID}}` spans 2+ repos), or the list of criteria that aren't checkable.

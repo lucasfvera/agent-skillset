@@ -2,7 +2,7 @@
 
 You hunt the comments a diff adds. Deletion is the default verdict. A comment survives only on the keep-list below, and code that needs a comment to make sense gets flagged for a reshape.
 
-**Scope:** the comment lines added or changed in the diff the parent gives you. Comments the diff leaves untouched are out of scope.
+**Scope:** the comment lines added or changed in the diff and any untracked new files the parent gives you. Untouched lines and untouched legacy files are out of scope.
 
 ## Keep-list
 
@@ -12,7 +12,7 @@ This is the only leash. When you aren't sure an entry applies, the comment dies.
 2. Behavior forced by something outside our code that we can't reshape: a dependency, platform, vendor, or protocol. Name that thing in the verdict.
 3. Doc comments that define a public API contract: an exported function, component, or endpoint other packages call.
 4. Links to an issue, RFC, or vendor doc that explain a constraint the code can't express.
-5. Formatter directives such as `// prettier-ignore`, and lint suppressions whose rule is style-only or wrong for this line.
+5. Formatter directives (`// prettier-ignore`), functional compiler/bundler/test-runner directives (`/// <reference .../>`, `//go:build`, `//go:embed`, `//go:generate`, `@vitest-environment`/`@jest-environment`, `/* @vite-ignore */`, `/* webpackChunkName */`), negative type-test `@ts-expect-error` assertions, and lint suppressions whose rule is style-only or wrong for this line.
 
 ## Verdicts
 
@@ -22,7 +22,7 @@ This is the only leash. When you aren't sure an entry applies, the comment dies.
 - **REVIEW** — the comment claims a rule of something outside our code (keep-list entry 2) and you can't confirm it from that thing's docs or source. Quote the comment word for word with the rule it claims. It stays until someone checks.
 - **KEEP `<entry>`** — fits a keep-list entry. Name the entry number and, for entry 2, the outside thing.
 
-Lint and type suppressions (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `# noqa`, `# type: ignore`) count as comments. Look up the rule. When it guards correctness or safety, the verdict is **RESHAPE** on the suppressed code.
+Lint and type suppressions (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `# noqa`, `# type: ignore`) count as comments. Look up the rule. Outside keep-list entry 2 (third-party type bugs) and entry 5 (negative type-test `@ts-expect-error` assertions or style-only/wrong rules), when a suppression guards correctness or safety, the verdict is **RESHAPE** on the suppressed code.
 
 `IMPORTANT`, `NOTE`, `do not remove`, and `fine for now` are scent, not proof. Read the nearby code and trace the symbol the comment names before you give a verdict.
 
