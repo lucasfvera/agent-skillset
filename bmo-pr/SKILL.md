@@ -51,7 +51,7 @@ Run the repository's `lint`, `typecheck`, and `test` commands on the committed `
 - **Checks manifest:** when the plan has a `bmo-verifier` **Checks** manifest for this branch's unit and it wrote `$OUT/scenario.json`, `bmo-record-evidence` still runs step 2 to pick the recording mode, skips authoring a new scenario (step 3), and runs the verifier's scenario as written in step 4 so the recording proves the same criteria the implementation was built against.
 - **Nothing observable:** for example docs, types only, or test-only changes. Put short behavior or test proof under `## Verification` in Step 4.
 
-**Done:** Media is ready per `attach-media.md` for `## Screenshots & recordings` (uploaded via Path B, or referenced for Step 6 `--attach` via Path A), or `## Verification` has the `Skipped` or `Blocked` line `bmo-record-evidence` wrote, or the change has nothing observable and goes straight to Step 4.
+**Done:** Media is ready per `attach-media.md` for the media section (uploaded via Path B, or referenced for Step 6 `--attach` via Path A), or `## Verification` has the `Skipped` or `Blocked` line `bmo-record-evidence` wrote, or the change has nothing observable and goes straight to Step 4.
 
 ---
 
@@ -67,13 +67,12 @@ Within those constraints, match repository convention in order: (1) explicit use
 
 ### Body
 
-Write the draft body to a temporary file outside the repository (`<temp-path>`), using the first format that applies:
+Write the draft body to a temporary file outside the repository (`<temp-path>`) following [`references/body-format.md`](references/body-format.md). It picks the layout: the repository's PR template as the frame when `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`) exists, otherwise the default template. Its pruning rules apply to both.
 
-1. **Repository PR template first:** If `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`) exists, follow its headings and instructions in order. Answer directly under each heading without repeating template prompt text, strip instructional HTML comments while preserving machine-read markers/trailers, and place Step 5's merge-risk output at the end.
-2. **Default template and pruning rules:** When no repo template exists, read and follow [`references/body-format.md`](references/body-format.md). Feed Step 3 outputs into it (media via [`attach-media.md`](attach-media.md) under top-level `## Screenshots & recordings`, or assertion counts / `Skipped` / `Blocked` under `## Verification`, using unit-test proof only when Step 3 found nothing observable), and reserve `## Merge risk` for Step 5's verbatim block.
-3. **Updating an open PR:** After new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.
+1. **Pieces:** Feed Step 3 outputs in: media via [`attach-media.md`](attach-media.md), or assertion counts / `Skipped` / `Blocked` under Verification (unit-test proof only when Step 3 found nothing observable). Reserve `## Merge risk` for Step 5's verbatim block.
+2. **Updating an open PR:** After new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.
 
-**Done:** Draft title and body file exist in a temporary path outside the repository, scaled shorter than the diff, conforming to the repo template or `references/body-format.md` (top-level `## Verification` criterion table when a checks manifest exists with zero duplicate inside `More details`, any screenshots or recordings at top-level `## Screenshots & recordings` and omitted when absent, and zero raw command dumps).
+**Done:** Draft title and body file exist in a temporary path outside the repository, shorter than the diff, and pass every `body-format.md` rule for its layout: with a repository template, all its headings in their order and no added headings beyond `## Merge risk` (and `## Screenshots & recordings` only when the template has no media heading); an opening of one what sentence and 1–2 why sentences; the Verification criterion table right after the opening when a checks manifest exists, with no second Verification inside `More details`; media outside `More details`, or no media section when there is none; and zero raw command dumps.
 
 ---
 
