@@ -57,4 +57,4 @@ sequenceDiagram
     API-->>App: session id
 ```
 
-**Done:** At most one compact sketch (≤ 12 lines) sits right below the opening sentences, or no sketch is added because prose already states the change.
+**Done:** At most one compact sketch (≤ 12 lines) sits inside `More details`, or no sketch is added because prose already states the change.

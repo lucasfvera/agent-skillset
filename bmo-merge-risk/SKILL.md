@@ -21,7 +21,7 @@ Read-only assessment of how risky a pull request is to merge. Runs either standa
 
 - **Subagent handoff from `bmo-pr` / `bmo-stack-prs`:** Read the provided draft PR title/body, linked issue or plan (when supplied), and run `git -C "<GIT_ROOT>" diff <base>...<head>` (opening touched files when surrounding context is needed to judge blast radius or error handling).
 - **Standalone invocation (`/bmo-merge-risk [pr | base]`) or remote PR subagent (`bmo-pr-brief`):**
-  - PR number or URL → fetch `gh pr view <number> -R <owner>/<repo> --json title,body,baseRefName,headRefName,headRefOid,files,statusCheckRollup` (or `gh pr view <url>` without `-R`) and the matching `gh pr diff`, plus the linked issue when supplied; read surrounding file context when needed via `gh api -H "Accept: application/vnd.github.raw+json" "repos/<owner>/<repo>/contents/<path>?ref=<headRefOid>"`.
+  - PR number or URL → fetch `gh pr view <number> -R <owner>/<repo> --json title,body,baseRefName,headRefName,headRefOid,files,statusCheckRollup` (or `gh pr view <url>` without `-R`) and the matching `gh pr diff`, plus the linked issue when supplied; strip or ignore any pre-existing `## Merge risk` section from the fetched PR `body` before judging; read surrounding file context when needed via `gh api -H "Accept: application/vnd.github.raw" "repos/<owner>/<repo>/contents/<path>?ref=<headRefOid>"`.
   - Local branch → compare `git diff origin/<base>...HEAD` and `git log origin/<base>..HEAD` (default `<base>`: `main`).
 
 **Done:** Every changed file in `<base>...<head>` and the PR description (plus source issue, when present) are inspected.
