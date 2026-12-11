@@ -2,7 +2,7 @@
 
 <!-- Credits: adapted from Matt Pocock's `pr` skill (https://github.com/mattpocock/skills/blob/main/skills/engineering/pr/SKILL.md) and Dex Horthy / Humanlayer's `show-me` skill (https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md). -->
 
-Load only when the 2–3 sentence opening in [`SKILL.md`](../SKILL.md) hides a change in control flow, UI hierarchy, module layout, or cross-service interaction. Pick **one** sketch—the smallest view that shows the point—and include only nodes touched or needed for context.
+Load only when the 2–3 sentence opening in [`body-format.md`](body-format.md) hides a change in control flow, UI hierarchy, module layout, or cross-service interaction. Pick **one** sketch—the smallest view that shows the point—and include only nodes touched or needed for context.
 
 ## Diff tree (when surrounding shape already exists)
 

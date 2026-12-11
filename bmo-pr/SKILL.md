@@ -67,50 +67,13 @@ Within those constraints, match repository convention in order: (1) explicit use
 
 ### Body
 
+Write the draft body to a temporary file outside the repository (`<temp-path>`), using the first format that applies:
+
 1. **Repository PR template first:** If `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`) exists, follow its headings and instructions in order. Answer directly under each heading without repeating template prompt text, strip instructional HTML comments while preserving machine-read markers/trailers, and place Step 5's merge-risk output at the end.
-2. **Default template** (when no repo template exists):
+2. **Default template and pruning rules:** When no repo template exists, read and follow [`references/body-format.md`](references/body-format.md). Feed Step 3 outputs into it (media via [`attach-media.md`](attach-media.md) under top-level `## Screenshots & recordings`, or assertion counts / `Skipped` / `Blocked` under `## Verification`, using unit-test proof only when Step 3 found nothing observable), and reserve `## Merge risk` for Step 5's verbatim block.
+3. **Updating an open PR:** After new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.
 
-   ```markdown
-   <1 sentence: what changes at the behavior level, without file lists or flag names.>
-
-   <1–2 sentences: why — who needs it and what fails or stays blocked without it. Link the issue or design doc when present.>
-
-   <Stacked PRs only: Part i of k — depends on #<prev>.>
-
-   <details>
-   <summary>More details</summary>
-
-   <Optional sketch — read references/sketches.md only when control flow, UI hierarchy, or module layout changed in a way the opening sentences hide.>
-
-   ## Decisions
-   - **<Choice> over <rejected alternative>:** <1 short plain-English reason> (<doc/issue link if any>).
-
-   ## Verification
-   - **Before:** <prior observed output or failing behavior>
-   - **After:** <assertion counts from Step 3 (or replace Before/After with Step 3's `Skipped`/`Blocked` line); unit-test proof only when Step 3 found nothing observable>
-   <With a checks manifest, omit ## Verification here and place it at the top level right after the opening sentences and stack line (see Pruning rules).>
-
-   </details>
-
-   ## Screenshots & recordings
-   <!-- Top-level section (same level as Merge risk). Include ONLY when at least one screen recording or screenshot is attached; omit this entire section otherwise. -->
-   <attached video or | Before | After | screenshot table from attach-media.md>
-
-   ## Merge risk
-   <output from Step 5>
-   ```
-
-3. **Pruning rules:**
-   - **Screenshots & recordings:** Place every screen recording and screenshot at the top level under `## Screenshots & recordings` (outside `More details`, at the same heading level as `## Merge risk`). Omit the entire `## Screenshots & recordings` section when the PR has no screen recordings or screenshots (including when capture was `Skipped` or `Blocked`).
-   - **Accordion (`More details`):** Leave a blank line after `</summary>` and before `</details>` so GitHub renders Markdown inside it; omit the `<details>` block when none of sketch, `## Decisions`, or `## Verification` apply.
-   - **Decisions:** Write plain-English trade-offs only (`Choice over alternative — why`), max 3 short bullets (≤ 20 words each), free of file lists, symbol names, or exit codes. Omit `## Decisions` when no real alternative was rejected.
-   - **Verification (with a checks manifest):** Reviewers read this before the code, so place `## Verification` at the top level, right after the opening sentences (and the `Part i of k` stack line, if any), as a table: `| Criterion | Check | Before | After |`. One row per criterion, in plain words: the check is the test name or scenario label, Before is the base result the manifest recorded (red or green-on-base parity), After is the result on `HEAD`. List criteria recorded as already true, not checkable, or skipped below the table, one line each. Place any Step 3 or `attach-media.md` `Skipped` or `Blocked` line directly below the table — never add a second `## Verification` inside `More details`.
-   - **Verification (without a checks manifest):** Place `## Verification` inside `More details`. Use what Step 3 produced: the per-side assertion counts, or its `Skipped` or `Blocked` line. Only when Step 3 found nothing observable, write unit-test or behavior proof instead. Keep it to 1–2 short lines; omit `**Before:**` on net-new additions.
-   - Omit raw shell command invocations, CLI flags, exit-code logs, file-by-file walkthroughs, and `N/A` placeholder sections.
-   - Keep prose direct and free of tool-marketing footers.
-   - When updating an open PR after new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.
-
-**Done:** Draft title and body file exist in a temporary path outside the repository, scaled shorter than the diff, with top-level `## Verification` rendered as the criterion table when a checks manifest exists (and zero duplicate `## Verification` inside `More details`), any screenshots or recordings at top-level `## Screenshots & recordings` (omitted when absent), and zero raw command dumps.
+**Done:** Draft title and body file exist in a temporary path outside the repository, scaled shorter than the diff, conforming to the repo template or `references/body-format.md` (top-level `## Verification` criterion table when a checks manifest exists with zero duplicate inside `More details`, any screenshots or recordings at top-level `## Screenshots & recordings` and omitted when absent, and zero raw command dumps).
 
 ---
 

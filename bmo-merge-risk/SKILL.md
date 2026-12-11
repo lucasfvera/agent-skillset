@@ -15,13 +15,13 @@ metadata:
 
 # Merge risk
 
-Read-only assessment of how risky a pull request is to merge. Runs either standalone on an existing PR/branch or inside a subagent spawned by [`bmo-pr`](../bmo-pr/SKILL.md) and [`bmo-stack-prs`](../bmo-stack-prs/SKILL.md). Leave all repository files untouched.
+Read-only assessment of how risky a pull request is to merge. Runs either standalone on an existing PR/branch or inside a subagent spawned by [`bmo-pr`](../bmo-pr/SKILL.md), [`bmo-stack-prs`](../bmo-stack-prs/SKILL.md), or [`bmo-pr-brief`](../bmo-pr-brief/SKILL.md). Leave all repository files untouched.
 
 ## 1. Load the diff and context
 
 - **Subagent handoff from `bmo-pr` / `bmo-stack-prs`:** Read the provided draft PR title/body, linked issue or plan (when supplied), and run `git -C "<GIT_ROOT>" diff <base>...<head>` (opening touched files when surrounding context is needed to judge blast radius or error handling).
-- **Standalone invocation (`/bmo-merge-risk [pr | base]`):**
-  - PR number or URL → fetch `gh pr view <pr> --json title,body,baseRefName,headRefName,files` and `gh pr diff <pr>`.
+- **Standalone invocation (`/bmo-merge-risk [pr | base]`) or remote PR subagent (`bmo-pr-brief`):**
+  - PR number or URL → fetch `gh pr view <number> -R <owner>/<repo> --json title,body,baseRefName,headRefName,headRefOid,files,statusCheckRollup` (or `gh pr view <url>` without `-R`) and the matching `gh pr diff`, plus the linked issue when supplied; read surrounding file context when needed via `gh api -H "Accept: application/vnd.github.raw+json" "repos/<owner>/<repo>/contents/<path>?ref=<headRefOid>"`.
   - Local branch → compare `git diff origin/<base>...HEAD` and `git log origin/<base>..HEAD` (default `<base>`: `main`).
 
 **Done:** Every changed file in `<base>...<head>` and the PR description (plus source issue, when present) are inspected.
