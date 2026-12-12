@@ -22,8 +22,8 @@ node "$SKILLS_DIR/bmo-record-evidence/record.mjs" --check --out "$OUT" [--base-u
 It always exits `0`. Each line is `ok` or `missing`, and each missing line says what happens without it. The last line is the verdict:
 
 - `recording: ready` — go on.
-- `recording: blocked` — the app is down, a secret is unset, or `$OUT` isn't writable. Fix that line and run the check again. When the fix needs the user (an app whose env loads from a secret manager, a secret only they can load), write `- **Recording:** Blocked — <missing line>` under `## Verification` (placed per [`../bmo-pr/SKILL.md`](../bmo-pr/SKILL.md)), omit `## Screenshots & recordings`, put the exact command the user runs in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on. Once the user reports the command running, start again from step 1.
-- `recording: skipped` — Playwright or its Chromium is missing. Write `- **Recording:** Skipped — <missing line>` under `## Verification` (placed per [`../bmo-pr/SKILL.md`](../bmo-pr/SKILL.md)), omit `## Screenshots & recordings`, put the line's install hint in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on.
+- `recording: blocked` — the app is down, a secret is unset, or `$OUT` isn't writable. Fix that line and run the check again. When the fix needs the user (an app whose env loads from a secret manager, a secret only they can load), write `- **Recording:** Blocked — <missing line>` in the Verification section (placed per [`../bmo-pr/references/body-format.md`](../bmo-pr/references/body-format.md)), omit the media section, put the exact command the user runs in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on. Once the user reports the command running, start again from step 1.
+- `recording: skipped` — Playwright or its Chromium is missing. Write `- **Recording:** Skipped — <missing line>` in the Verification section (placed per [`../bmo-pr/references/body-format.md`](../bmo-pr/references/body-format.md)), omit the media section, put the line's install hint in the chat summary, and end this skill. A caller such as `bmo-pr` treats that as done and carries on.
 
 A missing `ffmpeg` or upload path never stops the run: videos stay `.webm`, or the media stays in `$OUT` and the PR gets the `Skipped` line from `attach-media.md`.
 
@@ -46,7 +46,7 @@ Start from the PR's **headline change**: what its title and first summary line p
 
 When the outcome shows only on the server (a refused request, a row not written), run with `--video off`. The `run` rows and the assertion counts are the proof, and a video of the app looking unchanged would mislead.
 
-**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for `## Verification` that names which change isn't recorded and why. Never a smaller change recorded in its place.
+**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for the Verification section that names which change isn't recorded and why. Never a smaller change recorded in its place.
 
 ## 3. Write the scenario
 
@@ -82,7 +82,7 @@ Both sides use the same checkout and the same running app. Start with a clean wo
 
 ## 5. Add it to the PR
 
-1. Under `## Verification` (placed per [`../bmo-pr/SKILL.md`](../bmo-pr/SKILL.md)), write one line per side with its assertion counts, for example `**Before:** 1 of 3 assertions failed · **After:** 3 of 3 passed`. When running from a `bmo-verifier` checks manifest, populate the criterion table in `bmo-pr` instead of adding a duplicate `## Verification` section.
+1. In the Verification section (placed per [`../bmo-pr/references/body-format.md`](../bmo-pr/references/body-format.md)), write one line per side with its assertion counts, for example `**Before:** 1 of 3 assertions failed · **After:** 3 of 3 passed`. When running from a `bmo-verifier` checks manifest, populate the criterion table in `bmo-pr` instead of adding a duplicate Verification section.
 2. When videos or screenshots were produced, place them in the PR body's media section (top-level `## Screenshots & recordings`, or the repository template's media heading, per [`../bmo-pr/references/body-format.md`](../bmo-pr/references/body-format.md)), outside `More details`, and upload them with [`../bmo-pr/attach-media.md`](../bmo-pr/attach-media.md). Put a one-line caption above each video, separated by a blank line so the video stays its own paragraph per `attach-media.md`: its side and what to watch for (for example "After: the case request fails, the retry screen shows, Retry loads the case"). Omit the media section when no media is attached.
 
 When the user only wants to review the evidence (for example, on a merged PR), skip this step and give them the path to `$OUT/index.html`.

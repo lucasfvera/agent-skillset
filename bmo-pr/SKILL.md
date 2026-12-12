@@ -49,9 +49,9 @@ Run the repository's `lint`, `typecheck`, and `test` commands on the committed `
 
 - **Observable behavior:** the change alters something a person can see by running the system, such as a page, copy, a request's response, stored data, CLI output, or logs. A server-only change counts too (a refused request, a row written or not). Read [`../bmo-record-evidence/SKILL.md`](../bmo-record-evidence/SKILL.md) and follow it from step 1. It records before/after video, stills, and assertions, then uploads media through [`attach-media.md`](attach-media.md).
 - **Checks manifest:** when the plan has a `bmo-verifier` **Checks** manifest for this branch's unit and it wrote `$OUT/scenario.json`, `bmo-record-evidence` still runs step 2 to pick the recording mode, skips authoring a new scenario (step 3), and runs the verifier's scenario as written in step 4 so the recording proves the same criteria the implementation was built against.
-- **Nothing observable:** for example docs, types only, or test-only changes. Put short behavior or test proof under `## Verification` in Step 4.
+- **Nothing observable:** for example docs, types only, or test-only changes. Put short behavior or test proof under Verification in Step 4.
 
-**Done:** Media is ready per `attach-media.md` for the media section (uploaded via Path B, or referenced for Step 6 `--attach` via Path A), or `## Verification` has the `Skipped` or `Blocked` line `bmo-record-evidence` wrote, or the change has nothing observable and goes straight to Step 4.
+**Done:** Media is ready per `attach-media.md` for the media section (uploaded via Path B, or referenced for Step 6 `--attach` via Path A), or the Verification section has the `Skipped` or `Blocked` line `bmo-record-evidence` wrote, or the change has nothing observable and goes straight to Step 4.
 
 ---
 
@@ -72,7 +72,7 @@ Write the draft body to a temporary file outside the repository (`<temp-path>`) 
 1. **Pieces:** Feed Step 3 outputs in: media via [`attach-media.md`](attach-media.md), or assertion counts / `Skipped` / `Blocked` under Verification (unit-test proof only when Step 3 found nothing observable). Reserve `## Merge risk` for Step 5's verbatim block.
 2. **Updating an open PR:** After new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.
 
-**Done:** Draft title and body file exist in a temporary path outside the repository, shorter than the diff, and pass every `body-format.md` rule for its layout: with a repository template, all its headings in their order and no added headings beyond `## Merge risk` (and `## Screenshots & recordings` only when the template has no media heading); an opening of one what sentence and 1–2 why sentences; the Verification criterion table right after the opening when a checks manifest exists, with no second Verification inside `More details`; media outside `More details`, or no media section when there is none; and zero raw command dumps.
+**Done:** Draft title and body file exist in a temporary path outside the repository, shorter than the diff, and pass every `body-format.md` rule for its layout: with a repository template, all kept template headings in order and no added top-level headings beyond `## Merge risk` (plus `## Screenshots & recordings` only when media is attached and the template has no media heading); an opening of one what sentence and 1–2 why sentences; the Verification criterion table in the template's testing/verification heading or right after the opening when a checks manifest exists, with no second Verification inside `More details`; media outside `More details`, or no media section when there is none; and zero raw command dumps.
 
 ---
 
