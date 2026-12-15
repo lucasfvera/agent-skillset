@@ -2,7 +2,7 @@
 
 The PR body's pieces, its two layouts, and its pruning rules, shared by [`bmo-pr`](../SKILL.md) and [`bmo-pr-brief`](../../bmo-pr-brief/SKILL.md). Keep the body shorter than the diff.
 
-**Layout:** when the repository has `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`), use [Repository template](#repository-template). Otherwise, and always in `bmo-pr-brief`, use the [Default template](#default-template). The pieces and pruning rules are the same in both.
+**Layout:** when the repository has a PR template, use [Repository template](#repository-template); otherwise use the [Default template](#default-template). The pieces and pruning rules are the same in both. A PR template is a file named `pull_request_template` in any letter case, with no extension or `.md` / `.txt`, in `.github/`, `docs/`, or the repository root, or a file inside a `pull_request_template/` folder in one of those places (with several, use the one whose headings the PR already follows, else the first), per [GitHub's template rules](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates#pull-request-templates).
 
 ## Default template
 
@@ -26,13 +26,13 @@ The PR body's pieces, its two layouts, and its pruning rules, shared by [`bmo-pr
 ## Verification
 - **Before:** <prior observed output or failing behavior>
 - **After:** <observed assertion counts, or test/CI proof>
-<When recording was Skipped or Blocked, replace Before/After with that single line — see Pruning rules for bmo-pr-brief.>
+<When recording was Skipped or Blocked, replace Before/After with that single line — see Pruning rules.>
 
 </details>
 
 ## Screenshots & recordings
 <!-- Top-level section (same level as Merge risk). Include ONLY when at least one screen recording or screenshot is attached; omit this entire section otherwise. -->
-<attached video, | Before | After | screenshot table, or existing PR visuals>
+<attached video or | Before | After | screenshot table>
 
 ## Merge risk
 <the **Merge risk: ...** block the merge-risk subagent returned, verbatim>
@@ -52,7 +52,7 @@ The template's headings are the **frame**: keep every applicable heading it has,
 
 Then add `## Merge risk` last. Add `## Screenshots & recordings` before it only when media is attached and the template has no media heading. Every other piece sits inside a template heading, so the kept frame headings plus those additions are the body's only top-level headings.
 
-Write answers in place of the template's prompt text, strip its instructional HTML comments while keeping machine-read markers and trailers, and drop sections the template marks optional when they don't apply.
+Write answers in place of the template's prompt text, strip its instructional HTML comments while keeping machine-read markers and trailers, and drop sections the template marks optional when they don't apply. If the template has no markdown headings (prompt text, checklist, or trailers only), use the [Default template](#default-template) layout while carrying the template's checklist, machine-read markers, and trailers.
 
 ## Pruning rules
 
@@ -62,7 +62,7 @@ Write answers in place of the template's prompt text, strip its instructional HT
 - **Sketch (optional):** Load [`sketches.md`](sketches.md) only when control flow, UI hierarchy, module layout, or cross-service interaction changed in a way the opening sentences hide; include at most one compact sketch (≤ 12 lines).
 - **Decisions:** Write plain-English trade-offs only (`Choice over alternative — why`), max 3 short bullets (≤ 20 words each), free of file lists, symbol names, or exit codes. Omit `## Decisions` when no real alternative was rejected.
 - **Verification (with a checks manifest):** Reviewers read this before the code, so place it in the repository template's testing/verification heading when one exists; otherwise place it right after the opening sentences (and the `Part i of k` stack line, if any) — top-level `## Verification` in the default template, or `### Verification` inside a repository template's overview heading. Write it as a table: `| Criterion | Check | Before | After |`. One row per criterion, in plain words: the check is the test name or scenario label, Before is the base result the manifest recorded (red or green-on-base parity), After is the result on `HEAD`. List criteria recorded as already true, not checkable, or skipped below the table, one line each. Place any `bmo-pr` Step 3 or [`attach-media.md`](../attach-media.md) `Skipped` or `Blocked` line directly below the table — never add a second `## Verification` inside `More details`.
-- **Verification (without a checks manifest):** Place it in the repository template's testing/verification heading when one exists (omitting `## Verification` inside `More details`), otherwise place `## Verification` inside `More details`. Keep it to 1–2 short lines (omit `**Before:**` on net-new additions). Use observed before/after assertion counts when present; in `bmo-pr`, replace `**Before:**`/`**After:**` with the single `Skipped` or `Blocked` line when capture was skipped or blocked; otherwise write concise test, CI, or behavior proof. In `bmo-pr-brief`, keep diff-verified test/CI proof alongside any author-recorded `Skipped`/`Blocked` visual-capture line instead of replacing it, and omit `## Verification` when none exist.
+- **Verification (without a checks manifest):** Place it in the repository template's testing/verification heading when one exists (omitting `## Verification` inside `More details`), otherwise place `## Verification` inside `More details`. Keep it to 1–2 short lines (omit `**Before:**` on net-new additions). Use observed before/after assertion counts when present; replace `**Before:**`/`**After:**` with the single `Skipped` or `Blocked` line when capture was skipped or blocked; otherwise write concise test, CI, or behavior proof.
 - **Failures outside the diff:** A check that also fails on the base gets one line naming the suite and saying the base fails the same way.
-- **Merge risk:** Place the `**Merge risk: ...**` block the merge-risk subagent returned (`bmo-pr` Step 5, `bmo-pr-brief` step 2) verbatim at the end under top-level `## Merge risk`. A body without that returned block is a draft, not ready to publish.
+- **Merge risk:** Place the `**Merge risk: ...**` block the `bmo-pr` Step 5 merge-risk subagent returned verbatim at the end under top-level `## Merge risk`. A body without that returned block is a draft, not ready to publish.
 - **Brevity & tone:** Omit raw shell command invocations, CLI flags, exit-code logs, test totals, file-by-file walkthroughs, and `N/A` placeholder sections. Keep prose direct and free of tool-marketing footers.

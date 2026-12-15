@@ -67,7 +67,7 @@ Within those constraints, match repository convention in order: (1) explicit use
 
 ### Body
 
-Write the draft body to a temporary file outside the repository (`<temp-path>`) following [`references/body-format.md`](references/body-format.md). It picks the layout: the repository's PR template as the frame when `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`) exists, otherwise the default template. Its pruning rules apply to both.
+Write the draft body to a temporary file outside the repository (`<temp-path>`) following [`references/body-format.md`](references/body-format.md). It picks the layout: the repository's PR template as the frame when one exists, otherwise the default template. Its pruning rules apply to both.
 
 1. **Pieces:** Feed Step 3 outputs in: media via [`attach-media.md`](attach-media.md), or assertion counts / `Skipped` / `Blocked` under Verification (unit-test proof only when Step 3 found nothing observable). Reserve `## Merge risk` for Step 5's verbatim block.
 2. **Updating an open PR:** After new commits, re-run Step 2 (and Step 3 if observable behavior changed), refresh any stale lines, and add a brief `Updates:` line only when scope changed.
