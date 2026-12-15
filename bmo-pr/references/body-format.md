@@ -35,7 +35,7 @@ The PR body's pieces, its two layouts, and its pruning rules, shared by [`bmo-pr
 <attached video, | Before | After | screenshot table, or existing PR visuals>
 
 ## Merge risk
-<the **Merge risk: ...** block the merge-risk subagent returned, verbatim; never hand-written>
+<the **Merge risk: ...** block the merge-risk subagent returned, verbatim>
 ```
 
 ## Repository template

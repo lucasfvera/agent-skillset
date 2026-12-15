@@ -111,8 +111,6 @@ gh pr edit <n> --body-file <temp-path> --add-assignee @me
 
 Add one `--attach "<path>"` per media file when Path A applies, and include `--title "<Title>"` if scope changed. If `gh pr edit` fails on deprecated GraphQL fields, patch via REST: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<temp-path>`.
 
-**User opens the PR** (a hook blocks `gh pr create`, or the user chooses to open it): Steps 1–5 still run in full, and step 1 above still pushes. Hand over `<temp-path>` (keep it) and the `gh pr create` command above copied with every flag filled in: `--assignee @me`, any caller `--label`, and one `--attach "<path>"` per Path A media file.
-
 **Fallback when `gh` is unavailable or unauthenticated:** Push `<branch>` in step 1 first, then ask the user to run `gh auth login` and write the draft + compare URL (`https://github.com/<org>/<repo>/compare/<base>...<branch>?expand=1`) to a scratch file.
 
-**Done:** `<branch>` is pushed, PR is open (or updated) on GitHub with the embedded merge-risk block (or, when the user opens it, they hold the body file and the full Step 6 command), `attach-media.md` Step 3 (`gh pr view`) passed whenever media was attached, `<temp-path>` is deleted, and the canonical PR URL is printed.
+**Done:** `<branch>` is pushed, PR is open (or updated) on GitHub with the embedded merge-risk block, `attach-media.md` Step 3 (`gh pr view`) passed whenever media was attached, `<temp-path>` is deleted, and the canonical PR URL is printed.
