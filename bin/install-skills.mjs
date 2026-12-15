@@ -16,6 +16,7 @@ const retiredSkills = ["bmo-linear-pipeline", "bmo-review-report"];
 const retiredFiles = [
   "bmo-block-reviewer/checks/rules/universal/comment-regex-patterns.yml",
   "bmo-block-reviewer/checks/rule-tests/comment-regex-patterns-test.yml",
+  "bmo-pr-brief/references/merge-risk-subagent.md",
 ];
 
 const skills = fs

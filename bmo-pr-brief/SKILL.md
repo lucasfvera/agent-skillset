@@ -20,10 +20,10 @@ Below the shadow PR, the brief adds **For the author**: what the reviewer raises
 
    ```bash
    gh pr view <n> -R <owner>/<repo> \
-     --json number,url,title,body,author,baseRefName,headRefName,headRefOid,state,isDraft,additions,deletions,changedFiles,commits,files,statusCheckRollup
+     --json number,url,title,body,author,baseRefName,headRefName,headRefOid,mergeCommit,state,isDraft,additions,deletions,changedFiles,commits,files,statusCheckRollup
    ```
 
-   Fetch a linked GitHub issue when the body or commits reference one (skip stack references such as `depends on #` or `Part i of k`) with `gh issue view <id-or-url> --json number,title,body,url`, discarding any result whose `url` contains `/pull/`.
+   Fetch a linked GitHub issue when the body or commits reference one (skip stack references such as `depends on #`, `followed by #`, or `Part i of k`) via `gh issue view <id> -R <issue-owner>/<issue-repo> --json number,title,body,url` (defaulting `<issue-owner>/<issue-repo>` to `<owner>/<repo>` for bare `#<id>`) or `gh issue view <issue-url> --json number,title,body,url` without `-R` for full URLs, discarding any result whose `url` contains `/pull/`.
 3. **Worktree:** follow **Setup** in [`../bmo-builder/references/worktrees.md`](../bmo-builder/references/worktrees.md) with `WORKTREE_ID` = `pr<n>-<hex>`, creating the worktree on the PR's head in place of a new branch:
 
    ```bash
@@ -32,7 +32,7 @@ Below the shadow PR, the brief adds **For the author**: what the reviewer raises
    git -C "$REPO_ROOT" worktree add --detach "$WORKTREE_PATH" FETCH_HEAD
    ```
 
-   Then run its **Proof**. From here, `GIT_ROOT` = `WORKTREE_PATH` and `<base_ref>` = `origin/<baseRefName>`.
+   Then run its **Proof**. From here, `GIT_ROOT` = `WORKTREE_PATH` and `<base_ref>` = `origin/<baseRefName>`. When `state` is `MERGED` and `git -C "$WORKTREE_PATH" merge-base --is-ancestor HEAD "origin/<baseRefName>"`, fetch `mergeCommit.oid` (`git -C "$REPO_ROOT" fetch origin "<mergeCommit.oid>"`) and set `<base_ref>` = `<mergeCommit.oid>^1` (quote `^1` in zsh) so `<base_ref>...HEAD` stays non-empty.
 
 **Done:** `WORKTREE_PATH` passes Proof with `HEAD` = `headRefOid`, and the PR metadata and any linked issue are read.
 
@@ -40,11 +40,11 @@ Below the shadow PR, the brief adds **For the author**: what the reviewer raises
 
 Run [`bmo-pr`](../bmo-pr/SKILL.md) Steps 1–5 in `WORKTREE_PATH`. Review mode turns every fix into a **finding** for step 3, and changes these points:
 
-- **Step 1:** the 400-LOC stop becomes the header's size flag. A claim in the original description that the diff doesn't back is a finding.
-- **Step 2:** a red check is a finding. Run it on `<base_ref>` too: when the base fails the same way, it gets the one-line "fails on the base too" note per [`body-format.md`](../bmo-pr/references/body-format.md) instead.
-- **Review (after Step 2):** spawn two read-only subagents on `<base_ref>...HEAD`, one following [`../bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.md) and one running [`../bmo-no-comments/SKILL.md`](../bmo-no-comments/SKILL.md) step 1 (the comment hunter). Their `[issue]`, `[style]`, `DELETE`, `RESHAPE` and `ENCODE` verdicts are findings.
-- **Step 3:** record evidence with [`bmo-record-evidence`](../bmo-record-evidence/SKILL.md) exactly as for your own PR. Media stays in `$OUT`, referenced by absolute path. An assertion that fails on the PR's side is a finding.
-- **Step 4:** write the title and body from the diff and this run's evidence.
+- **Step 1:** skip `bmo-pr` Step 1's ref fetch, `origin/<branch>` divergence check, and `gh pr list` (Step 1 above already checked out `headRefOid` detached, and fork or deleted branches won't exist on `origin`). The 400-LOC stop becomes the header's size flag. A claim in the original description that the diff doesn't back is a finding.
+- **Step 2:** a red check is a finding. Run it on `<base_ref>` too, then check out `headRefOid` detached again (`git -C "$WORKTREE_PATH" checkout --detach "<headRefOid>"`): when the base fails the same way, it gets the one-line "fails on the base too" note per [`body-format.md`](../bmo-pr/references/body-format.md) instead.
+- **Review (after Step 2):** on `<base_ref>...HEAD`, run two read-only subagents in parallel (inline fallback when no subagent tool exists): one following [`../bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.md) (pass `bmo-no-comments runs in parallel` so it skips `[comment-keep-list]`), and [`../bmo-no-comments/SKILL.md`](../bmo-no-comments/SKILL.md) steps 1–2 (spawn the step 1 comment-hunter subagent, then run step 2 to check its report without applying). Their accepted `[issue]`, `[style]`, `DELETE`, `RESHAPE` and `ENCODE` verdicts are findings.
+- **Step 3:** record evidence with [`bmo-record-evidence`](../bmo-record-evidence/SKILL.md), skipping [`attach-media.md`](../bmo-pr/attach-media.md) (never upload via `gh image` or `gh --attach`, and never skip media for a missing upload path): keep media local in `$OUT` and reference files by absolute path in the media section. An assertion that fails on the PR's side is a finding.
+- **Step 4:** write the title and body from the diff and this run's evidence. Preserve stack lineage (`Part i of k`, `depends on`, `followed by`) from the original PR body, and expand bare `#<n>` PR/issue refs to full GitHub URLs (`https://github.com/<owner>/<repo>/pull/<n>` or `/issues/<n>`). If the original title fails the repo's title gate, record a finding.
 - **Step 5:** run the `initial` merge-risk pass only. Its `### Pre-publish fixes` are findings, and its `**Merge risk: ...**` block goes into the body verbatim.
 
 The worktree stays as fetched: review mode makes no edits and no commits.
