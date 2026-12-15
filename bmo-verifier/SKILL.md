@@ -39,11 +39,11 @@ Take the highest rung the repository supports:
 | Server or data behavior (a stored row, a refused request, a query result) | **Integration test** against a real database | [`../bmo-integration-tests/SKILL.md`](../bmo-integration-tests/SKILL.md), using the repo's existing harness |
 | Pure logic (a formatter, a mapping, a rule) | **Unit test** | The repo's test runner and file conventions |
 
-When a rung's harness is missing (`record.mjs --check` returns `recording: skipped` or `recording: blocked`, no integration setup, or no runnable app / `BASE_URL`), drop one rung and say which harness was missing. When the repo has no test runner or the unit is non-executable (docs or config only), use a direct shell/CLI check if one can test the criterion; otherwise record **`skipped (<reason>)`** (e.g. `skipped (no test runner)` or `skipped (non-executable unit)`) in the manifest rather than inventing a harness. A criterion seen by a person can take both a scenario and an integration test when the data behind the screen is the risky part.
+When a rung's harness is missing (`record.mjs --check` returns `recording: skipped` or `recording: blocked`, no integration setup, or no runnable app / `BASE_URL`), drop one rung and say which harness was missing. When the repo has no test runner or the unit is non-executable (docs or config only), use a direct shell/CLI check if one can test the criterion; otherwise record **`skipped (<reason>)`** (e.g. `skipped (no test runner)` or `skipped (non-executable unit)`) in the manifest rather than inventing a harness.
 
 **Seen by a person means a scenario.** A toast, message, reload, or any other on-screen outcome gets a recording scenario; a unit or integration test can sit beside it as extra proof. **Simulate** what one browser can't do alone inside that one scenario: a `run` step between browser steps plays the other user or the race (bump the row's `updatedAt`, insert the competing record, expire the session), and a `block` step makes a request fail. The scenario rung drops only for a missing harness: `recording: skipped` or `blocked`, no `BASE_URL`, or a state no `run`, `block`, or browser step can reach. Name which one in the manifest.
 
-**Done:** Every checkable criterion in scope has a check type (or an explicit `skipped (<reason>)` entry), every criterion seen by a person has a scenario, and every dropped rung names the missing harness.
+**Done:** Every checkable criterion in scope has a check type (or an explicit `skipped (<reason>)` entry), every checkable criterion seen by a person has a scenario (or a dropped rung naming one of the reasons above), and every dropped rung names the missing harness.
 
 ## 3. Write the checks
 

@@ -85,12 +85,12 @@ For the current unit `Un`:
 Spawn one fresh subagent per repo **in scope for `Un`** (run **sequentially** when `Un` spans 2+ repos, passing `REPO_SCOPE` for that repo's criteria and labeling each heading `#### Checks (bmo-verifier — <repo>)` so subagents never race writing `PLAN_PATH`), rendering [`references/verifier-subagent.md`](references/verifier-subagent.md) with `PLAN_PATH`, `UNIT_ID`, `GIT_ROOT` = `WORKTREE_PATH`, `SKILLS_DIR`, `OUT` (the `bmo-record-evidence` folder for this unit's branch), `BASE_URL` when the app runs, and `REPO_SCOPE` if multi-repo. Pass only the plan and paths, never implementation reasoning.
 
 - **`not checkable`:** Rewrite the criterion once in place under `### Un`'s **Acceptance criteria** (logging the change in **Revision**), then re-spawn the verifier with `TARGET_CRITERIA` set to the rewritten criterion(s) so it merges into the existing manifest and `$OUT/scenario.json` (**max 1 retry per criterion**; if still not checkable, stop with `stopped` and ask the user).
-- **Missing scenario:** When a criterion seen by a person has no scenario step and the manifest names no missing harness (`recording: skipped` or `blocked`, no `BASE_URL`, unreachable state), re-spawn the verifier with `TARGET_CRITERIA` set to that criterion and a note that a `run` step between browser steps can simulate the race or the other user (**max 1 retry per criterion**; after that, keep the manifest's reason).
+- **Missing scenario:** When a criterion seen by a person has no scenario step and the manifest names no missing harness (`recording: skipped` or `blocked`, no `BASE_URL`, unreachable state), re-spawn the verifier with `TARGET_CRITERIA` set to that criterion and a note that a `run` step between browser steps can simulate the race or the other user, or a `block` step can make a request fail (**max 1 retry per criterion**; after that, keep the manifest's reason).
 - **`already true` (non-parity):** Move it to `Un`'s **Scope out** in the plan. Behavior-preserving refactor criteria remain as **green on base (parity)**.
 - **Non-executable / no runner:** Recorded in the manifest as `skipped (<reason>)` per `bmo-verifier` Step 2.
 - **4b-appended unit:** Skip `3a`; its checks are the commands that were red in `4b`.
 
-**Done for 3a:** Every repo in scope for `Un` has a **Checks** manifest where every criterion ran red on `BASE_SHA`, is **green on base (parity)**, moved to **Scope out**, or marked `skipped (<reason>)`; every criterion seen by a person has a scenario step or a named missing harness; and every locked file has its hash.
+**Done for 3a:** Every repo in scope for `Un` has a **Checks** manifest where every criterion ran red on `BASE_SHA`, is **green on base (parity)**, moved to **Scope out**, or marked `skipped (<reason>)`; every remaining criterion seen by a person has a scenario step or a named missing harness; and every locked file has its hash.
 
 ### 3b — Deliver one unit (`bmo-step-deliver`)
 
