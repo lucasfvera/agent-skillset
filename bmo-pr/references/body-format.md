@@ -35,7 +35,7 @@ The PR body's pieces, its two layouts, and its pruning rules, shared by [`bmo-pr
 <attached video, | Before | After | screenshot table, or existing PR visuals>
 
 ## Merge risk
-<verbatim **Merge risk: ...** block>
+<the **Merge risk: ...** block the merge-risk subagent returned, verbatim; never hand-written>
 ```
 
 ## Repository template
@@ -64,5 +64,5 @@ Write answers in place of the template's prompt text, strip its instructional HT
 - **Verification (with a checks manifest):** Reviewers read this before the code, so place it in the repository template's testing/verification heading when one exists; otherwise place it right after the opening sentences (and the `Part i of k` stack line, if any) — top-level `## Verification` in the default template, or `### Verification` inside a repository template's overview heading. Write it as a table: `| Criterion | Check | Before | After |`. One row per criterion, in plain words: the check is the test name or scenario label, Before is the base result the manifest recorded (red or green-on-base parity), After is the result on `HEAD`. List criteria recorded as already true, not checkable, or skipped below the table, one line each. Place any `bmo-pr` Step 3 or [`attach-media.md`](../attach-media.md) `Skipped` or `Blocked` line directly below the table — never add a second `## Verification` inside `More details`.
 - **Verification (without a checks manifest):** Place it in the repository template's testing/verification heading when one exists (omitting `## Verification` inside `More details`), otherwise place `## Verification` inside `More details`. Keep it to 1–2 short lines (omit `**Before:**` on net-new additions). Use observed before/after assertion counts when present; in `bmo-pr`, replace `**Before:**`/`**After:**` with the single `Skipped` or `Blocked` line when capture was skipped or blocked; otherwise write concise test, CI, or behavior proof. In `bmo-pr-brief`, keep diff-verified test/CI proof alongside any author-recorded `Skipped`/`Blocked` visual-capture line instead of replacing it, and omit `## Verification` when none exist.
 - **Failures outside the diff:** A check that also fails on the base gets one line naming the suite and saying the base fails the same way.
-- **Merge risk:** Place the verbatim `**Merge risk: ...**` block at the end under top-level `## Merge risk`.
+- **Merge risk:** Place the `**Merge risk: ...**` block the merge-risk subagent returned (`bmo-pr` Step 5, `bmo-pr-brief` step 2) verbatim at the end under top-level `## Merge risk`. A body without that returned block is a draft, not ready to publish.
 - **Brevity & tone:** Omit raw shell command invocations, CLI flags, exit-code logs, test totals, file-by-file walkthroughs, and `N/A` placeholder sections. Keep prose direct and free of tool-marketing footers.

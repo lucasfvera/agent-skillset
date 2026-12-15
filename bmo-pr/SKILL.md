@@ -85,7 +85,7 @@ Write the draft body to a temporary file outside the repository (`<temp-path>`) 
    - **`[code]`:** Verify empty index (`git diff --cached --stat`) and clean target files (else stop and ask); edit in `GIT_ROOT` and narrow-verify; explicitly authorize and stage exact fix paths (`git add <paths>`); run `python3 "<SKILLS_DIR>/bmo-block-reviewer/checks/run-checks.py" --repo "<GIT_ROOT>" --staged` until exit `0` (record `unavailable` on exit `2`); spawn 1 read-only `bmo-block-reviewer` subagent per [`references/fix-reviewer-subagent.md`](references/fix-reviewer-subagent.md), apply `[issue]` and actionable `[style]` fixes once, re-stage exact paths, re-run `run-checks.py --staged` until exit `0` (when available), and narrow-verify; re-check ≤ 400 production LOC across committed + staged (`git diff --cached --numstat $(git merge-base <base_ref> HEAD)`) if prod files changed (stop and ask if over); create a **new commit** via [`../bmo-commit/SKILL.md`](../bmo-commit/SKILL.md) (never `--amend`); re-run full Step 2 checks on the new `HEAD` for both create and edit (stop without pushing/publishing if red); re-run Step 3 (`--side after` for `bmo-record-evidence`) if observable behavior changed; refresh affected `<temp-path>` lines.
 3. Spawn **one** final read-only subagent (`Pass: final`) on the updated `HEAD` and `<temp-path>`, embed its returned `**Merge risk: ...**` block verbatim under `## Merge risk`, and stop fixing regardless of remaining `👀`/`⚠️` verdicts.
 
-**Done:** `<temp-path>` embeds only verbatim `**Merge risk: ...**` (zero `### Pre-publish fixes` text); ≤ 1 fix pass ran; any `[code]` fix passed `run-checks.py --staged`, 1 `bmo-block-reviewer` pass, and a green Step 2 run on a clean `HEAD` (≤ 400 production LOC or approved) matching the final scored diff.
+**Done:** `<temp-path>` embeds the `**Merge risk: ...**` block the last merge-risk pass returned, verbatim (zero `### Pre-publish fixes` text); ≤ 1 fix pass ran; any `[code]` fix passed `run-checks.py --staged`, 1 `bmo-block-reviewer` pass, and a green Step 2 run on a clean `HEAD` (≤ 400 production LOC or approved) matching the final scored diff.
 
 ---
 
@@ -111,6 +111,8 @@ gh pr edit <n> --body-file <temp-path> --add-assignee @me
 
 Add one `--attach "<path>"` per media file when Path A applies, and include `--title "<Title>"` if scope changed. If `gh pr edit` fails on deprecated GraphQL fields, patch via REST: `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<temp-path>`.
 
+**User opens the PR** (a hook blocks `gh pr create`, or the user chooses to open it): Steps 1–5 still run in full, and step 1 above still pushes. Hand over `<temp-path>` (keep it) and the `gh pr create` command above copied with every flag filled in: `--assignee @me`, any caller `--label`, and one `--attach "<path>"` per Path A media file.
+
 **Fallback when `gh` is unavailable or unauthenticated:** Push `<branch>` in step 1 first, then ask the user to run `gh auth login` and write the draft + compare URL (`https://github.com/<org>/<repo>/compare/<base>...<branch>?expand=1`) to a scratch file.
 
-**Done:** `<branch>` is pushed, PR is open (or updated) on GitHub with the embedded merge-risk block, `attach-media.md` Step 3 (`gh pr view`) passed whenever media was attached, `<temp-path>` is deleted, and the canonical PR URL is printed.
+**Done:** `<branch>` is pushed, PR is open (or updated) on GitHub with the embedded merge-risk block (or, when the user opens it, they hold the body file and the full Step 6 command), `attach-media.md` Step 3 (`gh pr view`) passed whenever media was attached, `<temp-path>` is deleted, and the canonical PR URL is printed.
