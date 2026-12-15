@@ -2,7 +2,7 @@
 
 The PR body's pieces, its two layouts, and its pruning rules, shared by [`bmo-pr`](../SKILL.md) and [`bmo-pr-brief`](../../bmo-pr-brief/SKILL.md). Keep the body shorter than the diff.
 
-**Layout:** when the repository has `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`), use [Repository template](#repository-template). Otherwise, and always in `bmo-pr-brief`, use the [Default template](#default-template). The pieces and pruning rules are the same in both.
+**Layout:** when the repository has a PR template, use [Repository template](#repository-template); otherwise use the [Default template](#default-template). The pieces and pruning rules are the same in both. A PR template is a file named `pull_request_template` in any letter case, with no extension or `.md` / `.txt`, in `.github/`, `docs/`, or the repository root, or a file inside a `pull_request_template/` folder in one of those places (with several, use the one whose headings the PR already follows, else the first), per [GitHub's template rules](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates#pull-request-templates).
 
 ## Default template
 

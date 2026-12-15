@@ -42,18 +42,27 @@ Produce a local reviewer briefing for an existing GitHub pull request by rewriti
 
 ## 3. Write the local review brief
 
-1. Read [`../bmo-pr/references/body-format.md`](../bmo-pr/references/body-format.md) as the single source of truth for section structure, optional sketch rules, and pruning rules.
+1. Read [`../bmo-pr/references/body-format.md`](../bmo-pr/references/body-format.md) as the single source of truth for layout, section structure, optional sketch rules, and pruning rules. Pick the layout from the PR's base branch on GitHub, since the brief often runs outside the repository:
+
+   ```bash
+   gh api "repos/<owner>/<repo>/git/trees/<base>?recursive=1" -q '.tree[].path' \
+     | grep -iE '^(\.github/|docs/)?pull_request_template(\.(md|txt))?$|^(\.github/|docs/)?pull_request_template/[^/]+\.(md|txt)$'
+   gh api "repos/<owner>/<repo>/contents/<path>?ref=<base>" -q .content | base64 -d
+   ```
+
+   A match means the Repository template layout, framed by that file; no match means the Default template.
 2. **Compact metadata header:** Open the file above the rewritten body with:
    - **PR:** `[#<n> <Original title>](<url>)` by `@<author>`
    - **Branches & state:** `<base> <- <head>` · `<Open | Draft | Merged | Closed>`
    - **Size:** `+<add> / -<del>` across `<changedFiles>` files (`<prod>` prod LOC, `<other>` test/generated LOC; append `⚠️ > 400 prod LOC` when exceeded)
    - **CI checks:** deduplicate `statusCheckRollup` by check name (latest run per check, matching `gh pr checks`); format as `<passed>/<total> passing` with no parenthetical when all pass, append `(<failing or pending check names>)` only when non-empty, or write `None reported` when empty
 3. **Rewrite strictly from the actual diff:** Ground every section of `body-format.md` in what Step 1 verified in the code rather than repeating unverified author claims:
-   - **Opening (what & why):** State the observed behavior change and the motivation from the PR or linked issue; state explicitly when both omit motivation, and note any material discrepancy between the original description and the diff.
+   - **Opening (what & why):** State the observed behavior change and the motivation from the PR or linked issue; state explicitly when both omit motivation. When the original description and the diff disagree, name the gap in one more opening sentence.
    - **Stack lineage & links:** Carry any stack lineage (`Part i of k`, `depends on`, `followed by`) from the original PR body, and expand shorthand `#<n>` PR or issue references to full GitHub URLs (`https://github.com/<owner>/<repo>/pull/<n>` or `/issues/<n>`).
    - **`More details`:** Include `## Decisions` only for choices visible in the diff or documented in the PR/issue, and write `## Verification` from actual tests added or changed plus the CI check rollup per `body-format.md` (noting verification gaps).
-   - **Screenshots & recordings:** Carry existing screenshots or recordings from the original PR body verbatim under top-level `## Screenshots & recordings`; omit the entire section when none exist.
+   - **Checklist (Repository template):** Carry the original PR's ticked boxes, unticking any the diff contradicts.
+   - **Screenshots & recordings:** Carry existing screenshots or recordings from the original PR body verbatim into the media section per `body-format.md`; omit it when none exist.
    - **Merge risk:** Embed Step 2's `**Merge risk: ...**` block verbatim under top-level `## Merge risk`.
 4. **Output path:** Write the brief outside any git repository — to the host's artifact directory when available, otherwise `/tmp/pr-<n>-brief.md` — and return the file path/link.
 
-**Done:** Local brief is written outside any git repository (host artifact directory or `/tmp/pr-<n>-brief.md`), opens with the compact metadata header, rewrites the body from the actual diff per `body-format.md` (shorter than the diff, zero raw command dumps, existing PR visuals under top-level `## Screenshots & recordings` or omitted when absent), embeds Step 2's verbatim `**Merge risk: ...**` block, leaves repository/git/GitHub state untouched, and returns the artifact path.
+**Done:** Local brief is written outside any git repository (host artifact directory or `/tmp/pr-<n>-brief.md`), opens with the compact metadata header, rewrites the body from the actual diff per `body-format.md` (shorter than the diff, zero raw command dumps, only the layout's headings, existing PR visuals in the media section or omitted when absent), embeds Step 2's verbatim `**Merge risk: ...**` block, leaves repository/git/GitHub state untouched, and returns the artifact path.
