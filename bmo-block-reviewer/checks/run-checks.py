@@ -1567,6 +1567,55 @@ def self_test() -> int:
         with contextlib.redirect_stderr(io.StringIO()):
             assert load_jsonc(bad_utf8) == {}
 
+        # 10f. compilerOptions.baseUrl (relative and ${configDir}) + inherited ${configDir} paths
+        base_repo = Path(tmp) / "baseurl-repo"
+        (base_repo / "src" / "feat").mkdir(parents=True)
+        (base_repo / "packages" / "alpha" / "src" / "feat").mkdir(parents=True)
+        (base_repo / "packages" / "beta" / "src" / "feat").mkdir(parents=True)
+        (base_repo / "tsconfig.json").write_text(
+            '{"compilerOptions": {"baseUrl": "./src", "paths": {"@core/*": ["core/*"]}}}\n'
+        )
+        (base_repo / "tsconfig.base.json").write_text(
+            '{"compilerOptions": {"paths": {"@pkg/*": ["${configDir}/src/*"]}}}\n'
+        )
+        (base_repo / "tsconfig.baseurl.json").write_text(
+            '{"compilerOptions": {"baseUrl": "${configDir}/src", "paths": {"@mod/*": ["mod/*"]}}}\n'
+        )
+        (base_repo / "packages" / "alpha" / "tsconfig.json").write_text(
+            '{"extends": "../../tsconfig.base.json"}\n'
+        )
+        (base_repo / "packages" / "beta" / "tsconfig.json").write_text(
+            '{"extends": "../../tsconfig.baseurl.json"}\n'
+        )
+        root_f = base_repo / "src" / "feat" / "page.ts"
+        root_f.write_text("import { auth } from '../core/auth';\n")
+        alpha_f = base_repo / "packages" / "alpha" / "src" / "feat" / "view.ts"
+        alpha_f.write_text(
+            "import { fmt } from '../util/fmt';\n"
+            "import { wrong } from '../../../../src/util/fmt';\n"
+        )
+        beta_f = base_repo / "packages" / "beta" / "src" / "feat" / "view.ts"
+        beta_f.write_text("import { item } from '../mod/item';\n")
+
+        base_targets = [root_f, alpha_f, beta_f]
+        base_profs = detect_profiles(base_repo, base_targets)
+        assert "path-aliases" in base_profs, base_profs
+        base_findings, _, _ = run_scan(sg_cmd, base_repo, base_profs, base_targets, None)
+        base_hits = [
+            (f["file"], f["line"], f["note"])
+            for f in base_findings
+            if f["rule_id"] == "use-path-aliases-not-relative-parents"
+        ]
+        assert [(f, ln) for f, ln, _ in base_hits] == [
+            ("packages/alpha/src/feat/view.ts", 1),
+            ("packages/beta/src/feat/view.ts", 1),
+            ("src/feat/page.ts", 1),
+        ], base_hits
+        base_notes = {f: note for f, _, note in base_hits}
+        assert "@pkg/util/fmt" in base_notes["packages/alpha/src/feat/view.ts"], base_notes
+        assert "@mod/item" in base_notes["packages/beta/src/feat/view.ts"], base_notes
+        assert "@core/auth" in base_notes["src/feat/page.ts"], base_notes
+
     sys.stderr.write(res.stdout.strip() + "\nrun-checks self-test passed\n")
     return 0
 
