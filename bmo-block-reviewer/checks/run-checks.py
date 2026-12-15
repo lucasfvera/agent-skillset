@@ -32,6 +32,22 @@ SGCONFIG_PATH = CHECKS_DIR / "sgconfig.yml"
 
 SUPPORTED_EXTS = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".html", ".css", ".scss"}
 IGNORED_PARTS = {".worktrees", "node_modules", "dist", "build", "coverage", ".angular", ".next", ".git"}
+TSCONFIG_WALK_IGNORED_DIRS = IGNORED_PARTS | {
+    "target",
+    "vendor",
+    "out",
+    "venv",
+    "__pycache__",
+    ".venv",
+    ".cache",
+    ".turbo",
+    ".nx",
+    ".yarn",
+    ".pnpm-store",
+    ".nuxt",
+    ".svelte-kit",
+    ".output",
+}
 ALL_PROFILES = (
     "universal",
     "angular",
@@ -150,7 +166,7 @@ def load_jsonc(path: Path) -> dict:
     try:
         data = json.loads(strip_jsonc(path.read_text(encoding="utf-8-sig")))
         return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         sys.stderr.write(f"warning: failed to parse {path.name}: {exc}\n")
         return {}
 
@@ -285,7 +301,10 @@ def _compile_path_aliases(
             else:
                 abs_target = _norm_pattern_path(str(paths_base_dir / target_clean))
                 identity_anchor = paths_declaring_dir
-            rel_from_anchor = _strip_dot_slash(os.path.relpath(abs_target, str(identity_anchor)))
+            try:
+                rel_from_anchor = _strip_dot_slash(os.path.relpath(abs_target, str(identity_anchor)))
+            except ValueError:
+                rel_from_anchor = ""
             # Skip workspace-root identity pass-throughs (e.g. "workspace/*": ["./workspace/*"]).
             if rel_from_anchor == norm_alias:
                 continue
@@ -316,6 +335,8 @@ def resolve_tsconfig(
                 "paths_declaring_dir": None,
                 "exclude_raw": None,
                 "exclude_declaring_dir": None,
+                "own_aliases": [],
+                "ref_configs": [],
                 "aliases": [],
             }
             cache[key] = result
@@ -367,11 +388,15 @@ def resolve_tsconfig(
             exclude_raw = [e for e in raw["exclude"] if isinstance(e, str)]
             exclude_declaring_dir = key.parent
 
-        aliases = _compile_path_aliases(
+        own_aliases = _compile_path_aliases(
             paths_raw, paths_declaring_dir, base_url_spec, base_url_declaring_dir, key.parent
         )
+        aliases = list(own_aliases)
+        ref_configs: list[tuple[list[tuple[str, str]], list[str] | None, Path | None]] = []
 
-        # Solution-style tsconfig.json ("files": [], "references": [...]) without own paths.
+        # Solution-style tsconfig.json ("files": [], "references": [...]) without own paths:
+        # pull only same-directory split configs (e.g. tsconfig.app.json); subdirectory project
+        # references resolve directly via find_tsconfig_for_file for files inside them.
         if (
             paths_raw is None
             and raw.get("files") == []
@@ -381,9 +406,17 @@ def resolve_tsconfig(
                 if not isinstance(ref, dict) or not isinstance(ref.get("path"), str):
                     continue
                 ref_path = _resolve_extends_target(key.parent, ref["path"], allow_bare_relative=True)
-                if ref_path is None:
+                if ref_path is None or ref_path.parent != key.parent:
                     continue
                 ref_cfg = resolve_tsconfig(ref_path, cache, visiting)
+                ref_own = ref_cfg.get("own_aliases") or []
+                if ref_own:
+                    ref_configs.append(
+                        (ref_own, ref_cfg.get("exclude_raw"), ref_cfg.get("exclude_declaring_dir"))
+                    )
+                for nested_ref in ref_cfg.get("ref_configs") or []:
+                    if nested_ref not in ref_configs:
+                        ref_configs.append(nested_ref)
                 for entry in ref_cfg.get("aliases") or []:
                     if entry not in aliases:
                         aliases.append(entry)
@@ -396,6 +429,8 @@ def resolve_tsconfig(
             "paths_declaring_dir": paths_declaring_dir,
             "exclude_raw": exclude_raw,
             "exclude_declaring_dir": exclude_declaring_dir,
+            "own_aliases": own_aliases,
+            "ref_configs": ref_configs,
             "aliases": aliases,
         }
         cache[key] = result
@@ -426,6 +461,16 @@ def find_tsconfig_for_file(
                 resolved_file, cfg.get("exclude_raw"), cfg.get("exclude_declaring_dir")
             ):
                 return None
+            ref_configs = cfg.get("ref_configs")
+            if ref_configs:
+                filtered_aliases: list[tuple[str, str]] = list(cfg.get("own_aliases") or [])
+                for ref_aliases, ref_excl_raw, ref_excl_dir in ref_configs:
+                    if _is_excluded_by_tsconfig(resolved_file, ref_excl_raw, ref_excl_dir):
+                        continue
+                    for entry in ref_aliases:
+                        if entry not in filtered_aliases:
+                            filtered_aliases.append(entry)
+                return {**cfg, "aliases": filtered_aliases}
             return cfg
         if within_repo and cur == resolved_root:
             return None
@@ -439,7 +484,7 @@ def _iter_tsconfig_files_in_dir(root_dir: Path) -> Iterator[Path]:
         dirnames[:] = sorted(
             d
             for d in dirnames
-            if d not in IGNORED_PARTS
+            if d not in TSCONFIG_WALK_IGNORED_DIRS
             and not d.startswith("bazel-")
             and not os.path.islink(os.path.join(dirpath, d))
         )
@@ -561,7 +606,7 @@ def match_path_alias(
                         has_other_ts_file = any(
                             Path(resolved_str + ext).is_file() for ext in TS_JS_EXTENSIONS
                         )
-                        if has_exact_ext_file or not has_other_ts_file:
+                        if has_exact_ext_file or (not has_other_ts_file and not resolved_path.is_dir()):
                             matched_star = remainder
                 elif stripped_suffix == "/index":
                     # Barrel-index suffix (e.g. "./libs/*/index.ts"): match explicit /index[.<ext>]
@@ -681,10 +726,10 @@ def detect_profiles(repo_root: Path, targets: list[Path] | None = None) -> list[
                 record_cfg(find_tsconfig_for_file(target, repo_root, tsconfig_cache))
             elif target.is_dir():
                 record_cfg(find_tsconfig_for_file(target / "_", repo_root, tsconfig_cache))
-                if not (has_paths and has_jasmine):
+                if not has_paths:
                     for ts_path in _iter_tsconfig_files_in_dir(target):
                         record_cfg(resolve_tsconfig(ts_path, tsconfig_cache))
-                        if has_paths and has_jasmine:
+                        if has_paths:
                             break
             if has_paths and has_jasmine:
                 break
@@ -1381,28 +1426,40 @@ def self_test() -> int:
             ("workspace/web-app/src/app/home/home.ts", 3),
         ], mono_alias
 
-        # 10e. Wildcard-with-suffix (./libs/*/index.ts, ./src/app/*.ts), directory globs & literal
-        #      [id] in exclude, bare-relative solution references, dotted .cjs targets, ESM/exact
-        #      extensions, asymmetric wildcards, comments inside imports, UTF-8 BOM, and symlinks.
+        # 10e. Wildcard-with-suffix (./libs/*/index.ts, ./src/app/*.ts + dir barrel exclusion),
+        #      directory globs & literal [id] in exclude, same-dir solution references + ref
+        #      exclude + subdir ref isolation, dotted .cjs targets, ESM/exact extensions,
+        #      asymmetric wildcards, comments inside imports, UTF-8 BOM, non-UTF-8 resilience,
+        #      ignored walk dirs, and symlinks.
         edge = Path(tmp) / "edge"
         (edge / "libs" / "auth" / "internal").mkdir(parents=True)
         (edge / "libs" / "auth" / "index.ts").write_text("export const auth = 1;\n")
         (edge / "libs" / "auth" / "internal" / "secret.ts").write_text("export const s = 1;\n")
         (edge / "src" / "app" / "feat").mkdir(parents=True)
+        (edge / "src" / "app" / "utils").mkdir(parents=True)
+        (edge / "src" / "app" / "utils" / "index.ts").write_text("export const u = 1;\n")
+        (edge / "src" / "app" / "excluded_by_ref").mkdir(parents=True)
         (edge / "src" / "app" / "remark").mkdir(parents=True)
         (edge / "src" / "app" / "remark" / "github.alerts.cjs").write_text("module.exports = {};\n")
+        (edge / "packages" / "sub" / "src" / "feat").mkdir(parents=True)
+        (edge / "scripts").mkdir(parents=True)
         (edge / "build_dev").mkdir(parents=True)
         (edge / "app" / "[id]").mkdir(parents=True)
         (edge / "real_pkg" / "src" / "feat").mkdir(parents=True)
-        os.symlink(edge / "real_pkg", edge / "linked_pkg")
+        symlink_ok = False
+        try:
+            os.symlink(edge / "real_pkg", edge / "linked_pkg")
+            symlink_ok = True
+        except OSError:
+            pass
 
-        # Solution-style root tsconfig with UTF-8 BOM + bare-relative reference path
+        # Solution-style root tsconfig with UTF-8 BOM + same-dir ref + subdir ref
         (edge / "tsconfig.json").write_bytes(
             b"\xef\xbb\xbf"
             + (
                 '{\n'
                 '  "files": [],\n'
-                '  "references": [{ "path": "tsconfig.app.json" }],\n'
+                '  "references": [{ "path": "tsconfig.app.json" }, { "path": "./packages/sub" }],\n'
                 '  "exclude": ["build_*", "app/[id]"]\n'
                 '}\n'
             ).encode("utf-8")
@@ -1419,11 +1476,15 @@ def self_test() -> int:
             '      "@stub/*": ["./src/stub.ts"],\n'
             '      "@real/*": ["./real_pkg/src/*"]\n'
             '    }\n'
-            '  }\n'
+            '  },\n'
+            '  "exclude": ["src/app/excluded_by_ref"]\n'
             '}\n'
         )
+        (edge / "packages" / "sub" / "tsconfig.json").write_text(
+            '{"compilerOptions": {"paths": {"@sub/*": ["./src/*"]}}}\n'
+        )
 
-        # Wildcard /index.ts and /*.ts + exact ESM/TS + dotted .cjs under covered alias + asymmetric wildcard + comment in import
+        # Wildcard /index.ts and /*.ts (incl. dir barrel) + exact ESM/TS + dotted .cjs under covered alias + asymmetric wildcard + comment in import
         edge_file = edge / "src" / "app" / "feat" / "index.ts"
         edge_file.write_text(
             "import { a } from '../../../libs/auth';\n"
@@ -1439,18 +1500,40 @@ def self_test() -> int:
             "import { st } from '../../stub';\n"
             "import alerts from '../remark/github.alerts';\n"
             "import {\n  // moved from '../wrong'\n  realThing,\n} from '../real';\n"
+            "import { u } from '../utils';\n"
         )
         (edge / "build_dev" / "gen.ts").write_text("import { a } from '../libs/auth';\n")
         (edge / "app" / "[id]" / "page.ts").write_text("import { a } from '../../libs/auth';\n")
-        linked_file = edge / "linked_pkg" / "src" / "feat" / "view.ts"
-        linked_file.write_text("import { x } from '../shared/x';\n")
+        ref_excl_file = edge / "src" / "app" / "excluded_by_ref" / "skip.ts"
+        ref_excl_file.write_text("import { okTs } from '../helper';\n")
+        root_script = edge / "scripts" / "build.ts"
+        root_script.write_text("import { foo } from '../packages/sub/src/foo';\n")
+        sub_file = edge / "packages" / "sub" / "src" / "feat" / "use.ts"
+        sub_file.write_text("import { foo } from '../foo';\n")
 
         edge_targets = [
             edge_file,
             edge / "build_dev" / "gen.ts",
             edge / "app" / "[id]" / "page.ts",
-            linked_file,
+            ref_excl_file,
+            root_script,
+            sub_file,
         ]
+        expected_hits = [
+            ("packages/sub/src/feat/use.ts", 1),
+            ("src/app/feat/index.ts", 1),
+            ("src/app/feat/index.ts", 4),
+            ("src/app/feat/index.ts", 5),
+            ("src/app/feat/index.ts", 9),
+            ("src/app/feat/index.ts", 10),
+            ("src/app/feat/index.ts", 13),
+        ]
+        if symlink_ok:
+            linked_file = edge / "linked_pkg" / "src" / "feat" / "view.ts"
+            linked_file.write_text("import { x } from '../shared/x';\n")
+            edge_targets.append(linked_file)
+            expected_hits.insert(0, ("linked_pkg/src/feat/view.ts", 1))
+
         edge_profs = detect_profiles(edge, edge_targets)
         assert "path-aliases" in edge_profs, edge_profs
         edge_findings, _, _ = run_scan(sg_cmd, edge, edge_profs, edge_targets, None)
@@ -1459,20 +1542,30 @@ def self_test() -> int:
             for f in edge_findings
             if f["rule_id"] == "use-path-aliases-not-relative-parents"
         ]
-        assert [(f, ln) for f, ln, _ in edge_hits] == [
-            ("linked_pkg/src/feat/view.ts", 1),
-            ("src/app/feat/index.ts", 1),
-            ("src/app/feat/index.ts", 4),
-            ("src/app/feat/index.ts", 5),
-            ("src/app/feat/index.ts", 9),
-            ("src/app/feat/index.ts", 10),
-            ("src/app/feat/index.ts", 13),
-        ], edge_hits
+        assert [(f, ln) for f, ln, _ in edge_hits] == expected_hits, edge_hits
         notes_by_line = {ln: note for f, ln, note in edge_hits if f == "src/app/feat/index.ts"}
         assert "@libs/auth" in notes_by_line[1], notes_by_line
         assert "@ext/helper" in notes_by_line[4] and "@ext/helper" in notes_by_line[5], notes_by_line
         assert "`@env`" in notes_by_line[9] and "`@env2`" in notes_by_line[10], notes_by_line
         assert "@ext/real" in notes_by_line[13], notes_by_line
+        sub_note = next(note for f, _, note in edge_hits if f == "packages/sub/src/feat/use.ts")
+        assert "@sub/foo" in sub_note, sub_note
+
+        # Pruned walk dirs (.venv, target) do not activate path-aliases, and non-UTF-8 JSONC degrades cleanly
+        walk_repo = Path(tmp) / "walk-repo"
+        (walk_repo / ".venv").mkdir(parents=True)
+        (walk_repo / "target").mkdir(parents=True)
+        (walk_repo / ".venv" / "tsconfig.json").write_text(
+            '{"compilerOptions": {"paths": {"@v/*": ["./*"]}}}\n'
+        )
+        (walk_repo / "target" / "tsconfig.json").write_text(
+            '{"compilerOptions": {"paths": {"@t/*": ["./*"]}}}\n'
+        )
+        assert "path-aliases" not in detect_profiles(walk_repo, [walk_repo])
+        bad_utf8 = walk_repo / "bad.json"
+        bad_utf8.write_bytes(b"\xff\xfe\x00\x01")
+        with contextlib.redirect_stderr(io.StringIO()):
+            assert load_jsonc(bad_utf8) == {}
 
     sys.stderr.write(res.stdout.strip() + "\nrun-checks self-test passed\n")
     return 0
