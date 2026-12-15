@@ -42,11 +42,11 @@ When `$OUT/scenario.json` came from `bmo-verifier` (its file hash is listed in t
 | Refactor, migration, dependency bump | **parity** | Both sides pass every assertion, and each `run` step prints the same output on both sides. |
 | Visual-only change (layout, copy, styles) | **stills** | Both sides have their screenshots. Use `--video off` unless the change involves interaction. |
 
-Start from the PR's **headline change**: what its title and first summary line promise. Record that first, then any smaller change. A change that is hard to reach locally (an error screen, a failed load) is still the one to record: a `block` step makes the request fail without code changes. Pick observables a reviewer would trust without reading the code: a DB row, a response status, a CLI's exit code and output, text on screen, a log line.
+Start from the PR's **headline change**: what its title and first summary line promise. Record that first, then any smaller change. A change that is hard to reach locally is still the one to record: a `block` step makes a request fail (an error screen, a failed load), and a `run` step between browser steps simulates another user or a race (bump the row's `updatedAt`, insert the competing record) without code changes. Pick observables a reviewer would trust without reading the code: a DB row, a response status, a CLI's exit code and output, text on screen, a log line.
 
 When the outcome shows only on the server (a refused request, a row not written), run with `--video off`. The `run` rows and the assertion counts are the proof, and a video of the app looking unchanged would mislead.
 
-**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for the Verification section that names which change isn't recorded and why. Never a smaller change recorded in its place.
+**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for the Verification section that names which change isn't recorded and the step 1 `missing` line or unreachable state behind it. Never a smaller change recorded in its place, and never a unit test standing in for an on-screen outcome.
 
 ## 3. Write the scenario
 
