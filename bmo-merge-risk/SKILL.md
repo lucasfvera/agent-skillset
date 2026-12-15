@@ -19,8 +19,8 @@ Read-only assessment of how risky a pull request is to merge. Runs either standa
 
 ## 1. Load the diff and context
 
-- **Subagent handoff from `bmo-pr` / `bmo-stack-prs`:** Read the provided draft PR title/body, linked issue or plan (when supplied), and run `git -C "<GIT_ROOT>" diff <base>...<head>` (opening touched files when surrounding context is needed to judge blast radius or error handling).
-- **Standalone invocation (`/bmo-merge-risk [pr | base]`) or remote PR subagent (`bmo-pr-brief`):**
+- **Subagent handoff from `bmo-pr` / `bmo-stack-prs` / `bmo-pr-brief`:** Read the provided draft PR title/body, linked issue or plan (when supplied), and run `git -C "<GIT_ROOT>" diff <base>...<head>` (opening touched files when surrounding context is needed to judge blast radius or error handling).
+- **Standalone invocation (`/bmo-merge-risk [pr | base]`):**
   - PR number or URL → fetch `gh pr view <number> -R <owner>/<repo> --json title,body,baseRefName,headRefName,headRefOid,files,statusCheckRollup` (or `gh pr view <url>` without `-R`) and the matching `gh pr diff`, plus the linked issue when supplied; strip or ignore any pre-existing `## Merge risk` section from the fetched PR `body` before judging; read surrounding file context when needed via `gh api -H "Accept: application/vnd.github.raw" "repos/<owner>/<repo>/contents/<path>?ref=<headRefOid>"`.
   - Local branch → compare `git diff origin/<base>...HEAD` and `git log origin/<base>..HEAD` (default `<base>`: `main`).
 

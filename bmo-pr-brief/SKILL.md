@@ -1,68 +1,71 @@
 ---
 name: bmo-pr-brief
-description: Generates a read-only local review brief for a GitHub PR by rewriting it from the diff with an independent merge-risk assessment.
+description: Rebuilds someone else's GitHub PR locally through the bmo-pr flow (checks, review, evidence, body, merge risk) as the PR you would have opened, plus what to raise with its author. Nothing is pushed.
 disable-model-invocation: true
 argument-hint: "<pr-url-or-number>"
 ---
 
 # Pull request brief
 
-Produce a local reviewer briefing for an existing GitHub pull request by rewriting what the diff actually does in [`bmo-pr`](../bmo-pr/SKILL.md) format alongside an independent [`bmo-merge-risk`](../bmo-merge-risk/SKILL.md) assessment.
+Take another person's PR and build the **shadow PR**: the PR [`bmo-pr`](../bmo-pr/SKILL.md) would have opened if `bmo-builder` had written this exact diff. Every piece is produced fresh on a local checkout of the PR's head (checks run, code reviewed, behavior recorded, body written, merge risk scored), so the reviewer reads it as their own PR. The original PR's description, screenshots and checklist are claims to verify, never content to carry over.
 
-**Read-only boundary:** Inspect the PR via `gh` and write only the local brief file outside any git repository; never modify repository files, alter git state, or edit/comment on the remote GitHub PR.
+Below the shadow PR, the brief adds **For the author**: what the reviewer raises on the original PR.
 
-## 1. Fetch the remote PR and verify claims
+**Local only:** the worktree, the evidence folder and the brief stay on this machine. `gh` only reads: the shadow PR is never pushed, and nothing is posted to the original PR.
 
-1. **Resolve `<owner>/<repo>` and `<n>`:** Accept a PR URL (`https://github.com/<owner>/<repo>/pull/<n>`) or a bare PR number. From a URL, extract `<owner>/<repo>` and `<n>` directly; from a bare number, resolve `<owner>/<repo>` via `gh repo view --json nameWithOwner -q .nameWithOwner` (if outside a git repository, ask for the full PR URL and stop). If no PR reference is supplied or `gh` is unavailable/unauthenticated, stop and report what is needed.
-2. **Fetch PR metadata, commits, CI rollup, and diff:**
+## 1. Check out the PR's head
+
+1. **Resolve the PR:** accept a PR URL or a bare number (from a bare number, resolve `<owner>/<repo>` with `gh repo view --json nameWithOwner -q .nameWithOwner`; outside a repository, ask for the URL). `REPO_ROOT` is the local clone of `<owner>/<repo>`: the current git root when it matches, otherwise ask for its path.
+2. **Read the PR:**
 
    ```bash
    gh pr view <n> -R <owner>/<repo> \
      --json number,url,title,body,author,baseRefName,headRefName,headRefOid,state,isDraft,additions,deletions,changedFiles,commits,files,statusCheckRollup
-   gh pr diff <n> -R <owner>/<repo>
    ```
 
-3. **Fetch linked issue (best-effort):** When the PR body or commits reference a GitHub issue — excluding stacked PR references (`depends on #`, `followed by #`, `Part i of k`) — inspect it via `gh issue view <id> -R <issue-owner>/<issue-repo> --json number,title,body,url` (defaulting `<issue-owner>/<issue-repo>` to `<owner>/<repo>` for `#<id>`) or `gh issue view <issue-url> --json number,title,body,url` without `-R` for full issue URLs. Discard any `gh issue view` response whose `url` contains `/pull/`, and skip cleanly on non-GitHub trackers or inaccessible repositories.
-4. **Compute slice size:** Split changed lines from `files` into **production LOC** vs. **test/generated LOC** (excluding tests, lockfiles, snapshots, SVGs, and generated code from production LOC). Flag the PR when production LOC exceeds **400**.
-5. **Verify author claims against the diff:** Read commit messages and the full diff, verifying every claim in the author's original PR description against the actual code changes (including deleted lines). Record any factual mismatches, undocumented side changes, missing motivation, or unverified claims.
-
-**Done:** PR metadata, commits, CI check rollup, full diff, and any accessible linked issue are read; production LOC vs. test/generated LOC is computed (flagged if > 400 prod LOC); every claim in the original PR description is verified against the actual diff.
-
----
-
-## 2. Run independent merge-risk subagent
-
-1. Spawn **one read-only subagent** using [`references/merge-risk-subagent.md`](references/merge-risk-subagent.md), supplying `SKILLS_DIR`, `<n>`, `<owner>/<repo>`, and the linked issue (summary/URL or `None`).
-2. **Inline fallback:** If subagent dispatch is unavailable, read and follow [`../bmo-merge-risk/SKILL.md`](../bmo-merge-risk/SKILL.md) standalone in remote PR mode on `<n> -R <owner>/<repo>` with the linked issue.
-3. Assess the remote diff against the **original PR title, original PR body (stripping or ignoring any pre-existing `## Merge risk` section before judging), and linked issue** — not the rewritten brief — with **no fix pass**.
-
-**Done:** One verbatim `**Merge risk: <low | medium | high>**` block assessed against the original PR description and linked issue is returned, with zero pre-publish fix sections and zero mutations.
-
----
-
-## 3. Write the local review brief
-
-1. Read [`../bmo-pr/references/body-format.md`](../bmo-pr/references/body-format.md) as the single source of truth for layout, section structure, optional sketch rules, and pruning rules. Pick the layout from the PR's base branch on GitHub, since the brief often runs outside the repository:
+   Fetch a linked GitHub issue when the body or commits reference one (skip stack references such as `depends on #` or `Part i of k`) with `gh issue view <id-or-url> --json number,title,body,url`, discarding any result whose `url` contains `/pull/`.
+3. **Worktree:** follow **Setup** in [`../bmo-builder/references/worktrees.md`](../bmo-builder/references/worktrees.md) with `WORKTREE_ID` = `pr<n>-<hex>`, creating the worktree on the PR's head in place of a new branch:
 
    ```bash
-   gh api "repos/<owner>/<repo>/git/trees/<base>?recursive=1" -q '.tree[].path' \
-     | grep -iE '^(\.github/|docs/)?pull_request_template(\.(md|txt))?$|^(\.github/|docs/)?pull_request_template/[^/]+\.(md|txt)$'
-   gh api "repos/<owner>/<repo>/contents/<path>?ref=<base>" -q .content | base64 -d
+   git -C "$REPO_ROOT" fetch origin "<baseRefName>"
+   git -C "$REPO_ROOT" fetch origin "pull/<n>/head"
+   git -C "$REPO_ROOT" worktree add --detach "$WORKTREE_PATH" FETCH_HEAD
    ```
 
-   A match means the Repository template layout, framed by that file; no match means the Default template.
-2. **Compact metadata header:** Open the file above the rewritten body with:
-   - **PR:** `[#<n> <Original title>](<url>)` by `@<author>`
-   - **Branches & state:** `<base> <- <head>` · `<Open | Draft | Merged | Closed>`
-   - **Size:** `+<add> / -<del>` across `<changedFiles>` files (`<prod>` prod LOC, `<other>` test/generated LOC; append `⚠️ > 400 prod LOC` when exceeded)
-   - **CI checks:** deduplicate `statusCheckRollup` by check name (latest run per check, matching `gh pr checks`); format as `<passed>/<total> passing` with no parenthetical when all pass, append `(<failing or pending check names>)` only when non-empty, or write `None reported` when empty
-3. **Rewrite strictly from the actual diff:** Ground every section of `body-format.md` in what Step 1 verified in the code rather than repeating unverified author claims:
-   - **Opening (what & why):** State the observed behavior change and the motivation from the PR or linked issue; state explicitly when both omit motivation. When the original description and the diff disagree, name the gap in one more opening sentence.
-   - **Stack lineage & links:** Carry any stack lineage (`Part i of k`, `depends on`, `followed by`) from the original PR body, and expand shorthand `#<n>` PR or issue references to full GitHub URLs (`https://github.com/<owner>/<repo>/pull/<n>` or `/issues/<n>`).
-   - **`More details`:** Include `## Decisions` only for choices visible in the diff or documented in the PR/issue, and write `## Verification` from actual tests added or changed plus the CI check rollup per `body-format.md` (noting verification gaps).
-   - **Checklist (Repository template):** Carry the original PR's ticked boxes, unticking any the diff contradicts.
-   - **Screenshots & recordings:** Carry existing screenshots or recordings from the original PR body verbatim into the media section per `body-format.md`; omit it when none exist.
-   - **Merge risk:** Embed Step 2's `**Merge risk: ...**` block verbatim under top-level `## Merge risk`.
-4. **Output path:** Write the brief outside any git repository — to the host's artifact directory when available, otherwise `/tmp/pr-<n>-brief.md` — and return the file path/link.
+   Then run its **Proof**. From here, `GIT_ROOT` = `WORKTREE_PATH` and `<base_ref>` = `origin/<baseRefName>`.
 
-**Done:** Local brief is written outside any git repository (host artifact directory or `/tmp/pr-<n>-brief.md`), opens with the compact metadata header, rewrites the body from the actual diff per `body-format.md` (shorter than the diff, zero raw command dumps, only the layout's headings, existing PR visuals in the media section or omitted when absent), embeds Step 2's verbatim `**Merge risk: ...**` block, leaves repository/git/GitHub state untouched, and returns the artifact path.
+**Done:** `WORKTREE_PATH` passes Proof with `HEAD` = `headRefOid`, and the PR metadata and any linked issue are read.
+
+## 2. Run the bmo-pr flow in review mode
+
+Run [`bmo-pr`](../bmo-pr/SKILL.md) Steps 1–5 in `WORKTREE_PATH`. Review mode turns every fix into a **finding** for step 3, and changes these points:
+
+- **Step 1:** the 400-LOC stop becomes the header's size flag. A claim in the original description that the diff doesn't back is a finding.
+- **Step 2:** a red check is a finding. Run it on `<base_ref>` too: when the base fails the same way, it gets the one-line "fails on the base too" note per [`body-format.md`](../bmo-pr/references/body-format.md) instead.
+- **Review (after Step 2):** spawn two read-only subagents on `<base_ref>...HEAD`, one following [`../bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.md) and one running [`../bmo-no-comments/SKILL.md`](../bmo-no-comments/SKILL.md) step 1 (the comment hunter). Their `[issue]`, `[style]`, `DELETE`, `RESHAPE` and `ENCODE` verdicts are findings.
+- **Step 3:** record evidence with [`bmo-record-evidence`](../bmo-record-evidence/SKILL.md) exactly as for your own PR. Media stays in `$OUT`, referenced by absolute path. An assertion that fails on the PR's side is a finding.
+- **Step 4:** write the title and body from the diff and this run's evidence.
+- **Step 5:** run the `initial` merge-risk pass only. Its `### Pre-publish fixes` are findings, and its `**Merge risk: ...**` block goes into the body verbatim.
+
+The worktree stays as fetched: review mode makes no edits and no commits.
+
+**Done:** The shadow PR's title and body pass every `bmo-pr` Step 4 rule, with media from this run only and the verbatim merge-risk block; both review subagents returned; `HEAD` still equals `headRefOid` with a clean working tree; every finding is listed with its source.
+
+## 3. Write the brief
+
+Write `<owner>-<repo>-pr-<n>.md` to the host's artifact directory when it has one, otherwise to `/tmp`, in this order:
+
+1. **Header:**
+   - **PR:** `[#<n> <original title>](<url>)` by `@<author>` · `<base> <- <head>` · `<Open | Draft | Merged | Closed>`
+   - **Size:** `+<add> / -<del>` across `<changedFiles>` files (`<prod>` prod LOC, `<other>` test/generated LOC; `⚠️ > 400 prod LOC` when over)
+   - **CI on GitHub:** `<passed>/<total> passing`, naming failing or pending checks (latest run per check name), or `None reported`
+   - **Worktree:** `WORKTREE_PATH`
+2. **The shadow PR:** its title as a heading, then its body exactly as step 2 wrote it.
+3. **`## For the author`**, after a horizontal rule. Every finding goes in exactly one group, and an empty group is left out:
+   - **Blocking:** red checks, `[issue]` findings, failed evidence assertions, and merge-risk `[code]` fixes. Each gets why it blocks and, when it points at a line, its `path:line` and a ready-to-paste comment.
+   - **Comments to post:** the other findings that point at a line (`[style]`, comment-hunter verdicts). Each is a ready-to-paste review comment under its `path:line`.
+   - **Follow-ups:** the rest, one line each: merge-risk `[body]` and `[evidence]` fixes, description claims the diff doesn't back, and an original title that fails the repo's title gate.
+
+   Write every ready-to-paste comment to the author in plain words: the problem, then the change you'd suggest.
+
+**Done:** The brief has the header, the full shadow PR, and every step 2 finding in exactly one **For the author** group; the reply gives the brief's path, `WORKTREE_PATH`, and its cleanup command (`git -C "$REPO_ROOT" worktree remove "$WORKTREE_PATH"`).
