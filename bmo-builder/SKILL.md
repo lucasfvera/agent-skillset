@@ -168,7 +168,7 @@ When any check is red:
 
 ### 4c — Pull requests (`bmo-pr` / `bmo-stack-prs`)
 
-1. Read [`bmo-pr`](../bmo-pr/SKILL.md) (and [`bmo-stack-prs`](../bmo-stack-prs/SKILL.md) when a repo has 2+ stacked unit branches).
+1. Read [`bmo-pr`](../bmo-pr/SKILL.md) in full (and [`bmo-stack-prs`](../bmo-stack-prs/SKILL.md) when a repo has 2+ stacked unit branches) before drafting any body.
 2. **Per affected repo (`WORKTREE_PATH`):**
    - **1 unit:** Run `bmo-pr` on `$BRANCH` in `WORKTREE_PATH`.
    - **2+ units (stacked):** If `4a`/`4b` added a tip fix commit belonging to an earlier slice, rebase with `git rebase --update-refs` (see [`bmo-git-stack-update-refs-push`](../bmo-git-stack-update-refs-push/SKILL.md)) first, then run `bmo-stack-prs` from `${BRANCH}-u<k>` in `WORKTREE_PATH`.
@@ -176,7 +176,7 @@ When any check is red:
 4. **Checks manifests:** Pass `PLAN_PATH` (and per-unit `$OUT` mapping) to `bmo-pr` / `bmo-stack-prs` so evidence reruns each unit's verifier scenario and the Verification section renders each unit's criterion table per [`../bmo-pr/references/body-format.md`](../bmo-pr/references/body-format.md).
 5. Record each PR URL and evidence result per repo. If a Step 5 post-fix check, push, or `gh` fails for one repo, stop without pushing or opening that repo's PR, report it in `4d`, and let other repos proceed.
 
-**Done for 4c:** Every affected repo has its PR URL(s) or a recorded failure reason; every PR has an evidence result from `bmo-pr` Step 3 (recorded with assertion counts or stills, `Skipped`/`Blocked` naming the preflight line, or nothing observable with reason); every pushed `HEAD` is green on `pr-checks.md` (`4b` unchanged or re-verified in `4c` after a Step 5 fix).
+**Done for 4c:** Every affected repo has its PR URL(s) or a recorded failure reason; every PR body carries the `**Merge risk: ...**` block the `bmo-pr` Step 5 subagent returned, verbatim; every PR has an evidence result from `bmo-pr` Step 3 (recorded with assertion counts or stills, `Skipped`/`Blocked` naming the preflight line, or nothing observable with reason); every pushed `HEAD` is green on `pr-checks.md` (`4b` unchanged or re-verified in `4c` after a Step 5 fix).
 
 ### 4d — Summary
 
