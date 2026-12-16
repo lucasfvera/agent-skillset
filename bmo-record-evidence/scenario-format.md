@@ -11,6 +11,7 @@ A scenario is JSON. Paths and commands run from the scenario file's folder.
 | `login` | Steps run off camera before recording starts, usually the sign-in. The recording starts signed in (cookies, local storage and IndexedDB carry over), so the video opens on the page that matters. |
 | `warmup` | Paths opened off camera after `login`, so a dev server compiles them before the video starts. Leave it out when the scenario tests a failed load: the visit can fill the app's caches. |
 | `teardown` | Shell commands run after recording. Their failures are ignored. |
+| `clock` | `{ "fixedTime": "2027-02-15T10:00:00-06:00", "timezoneId": "America/Chicago" }`. Sets the browser's clock and time zone before `login`, so date-driven UI (a holiday notice, a deadline banner) shows on any day the run happens. It uses Playwright's [clock API](https://playwright.dev/docs/clock) and moves only the browser: when the server decides the date, fake it in `setup` or record a Blocked line. `timezoneId` is optional. |
 | `viewport` | `{ "width", "height" }`. The default is 1280×800, which keeps the captions readable in a PR's video player. |
 | `steps` | Run in order. Each one is drawn in the panel. |
 
@@ -73,6 +74,29 @@ The panel masks secret values, JWTs, the scenario's `mask` patterns and the quer
 
 To make a DB query render as a table, have it output a JSON array. For Postgres:
 `psql "$DATABASE_URL" -XAtc "SELECT coalesce(json_agg(t),'[]') FROM (SELECT …) t"`
+
+## Date-driven example: a holiday notice
+
+```json
+{
+  "title": "Support card says the team is closed on a holiday",
+  "clock": { "fixedTime": "2027-02-15T10:00:00-06:00", "timezoneId": "America/Chicago" },
+  "secrets": ["E2E_PASSWORD"],
+  "login": [
+    { "goto": "/login" },
+    { "fill": "#email", "value": "evidence@example.test" },
+    { "fill": "#password", "secret": "E2E_PASSWORD" },
+    { "click": "button:has-text('Log in')", "waitFor": "/app" }
+  ],
+  "steps": [
+    { "note": "The browser's clock reads a company holiday" },
+    { "goto": "/app" },
+    { "click": "[aria-label='Help']", "label": "Open the help menu" },
+    { "until": "text=back on", "label": "Support card shows the closed notice" },
+    { "screenshot": "holiday-card" }
+  ]
+}
+```
 
 ## Web example: replaying a request with another user's ID
 

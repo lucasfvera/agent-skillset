@@ -59,6 +59,7 @@ Write `<owner>-<repo>-pr-<n>.md` to the host's artifact directory when it has on
    - **PR:** `[#<n> <original title>](<url>)` by `@<author>` · `<base> <- <head>` · `<Open | Draft | Merged | Closed>`
    - **Size:** `+<add> / -<del>` across `<changedFiles>` files (`<prod>` prod LOC, `<other>` test/generated LOC; `⚠️ > 400 prod LOC` when over)
    - **CI on GitHub:** `<passed>/<total> passing`, naming failing or pending checks (latest run per check name), or `None reported`
+   - **Evidence:** `<videos> videos, <stills> stills`, or `None:` and the `Skipped` or `Blocked` line that explains it
    - **Worktree:** `WORKTREE_PATH`
 2. **The shadow PR:** its title as a heading, then its body exactly as step 2 wrote it.
 3. **`## For the author`**, after a horizontal rule. Every finding goes in exactly one group, and an empty group is left out:
