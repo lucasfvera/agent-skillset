@@ -42,11 +42,17 @@ When `$OUT/scenario.json` came from `bmo-verifier` (its file hash is listed in t
 | Refactor, migration, dependency bump | **parity** | Both sides pass every assertion, and each `run` step prints the same output on both sides. |
 | Visual-only change (layout, copy, styles) | **stills** | Both sides have their screenshots. Use `--video off` unless the change involves interaction. |
 
-Start from the PR's **headline change**: what its title and first summary line promise. Record that first, then any smaller change. A change that is hard to reach locally is still the one to record: a `block` step makes a request fail (an error screen, a failed load), and a `run` step between browser steps simulates another user or a race (bump the row's `updatedAt`, insert the competing record), and the scenario's `clock` sets the browser's date for date-driven UI, all without code changes. Pick observables a reviewer would trust without reading the code: a DB row, a response status, a CLI's exit code and output, text on screen, a log line.
+Start from the PR's **headline change**: what its title and first summary line promise. Record that first, then any smaller change. A change that is hard to reach locally is still the one to record. Reach it from the scenario, with no code changes:
 
-An outcome is **server-only** (a refused request, a row not written) when no screen reaches the changed code. Search the repo for UI callers of the changed functions first (components, pages, hooks); with one, the outcome is on screen, so record that screen or write the Verification line naming the unreachable state. Run a server-only outcome with `--video off`: the `run` rows and the assertion counts are the proof, and a video of the app looking unchanged would mislead.
+- A `block` step makes a request fail (an error screen, a failed load).
+- A `run` step between browser steps simulates another user or a race (bump the row's `updatedAt`, insert the competing record).
+- The scenario's `clock` sets the browser's date for date-driven UI (a holiday notice, a deadline banner).
 
-**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for the Verification section that names which change isn't recorded and the step 1 `missing` line or unreachable state behind it. Never a smaller change recorded in its place, and never a unit test standing in for an on-screen outcome.
+Pick observables a reviewer would trust without reading the code: a DB row, a response status, a CLI's exit code and output, text on screen, a log line.
+
+An outcome is **server-only** (a refused request, a row not written) when a search of the repo finds no UI caller (component, page, hook) of the changed code. With a caller, the outcome is on screen: record that screen. A server-only outcome runs with `--video off`: the `run` rows and the assertion counts are the proof, and a video of the app looking unchanged would mislead.
+
+**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for the Verification section that names which change isn't recorded and the step 1 `missing` line or unreachable state behind it. The headline change is the one recorded, every on-screen outcome is recorded on screen, and each `--video off` run rests on a caller search that found no UI caller.
 
 ## 3. Write the scenario
 

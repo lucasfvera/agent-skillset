@@ -11,7 +11,7 @@ A scenario is JSON. Paths and commands run from the scenario file's folder.
 | `login` | Steps run off camera before recording starts, usually the sign-in. The recording starts signed in (cookies, local storage and IndexedDB carry over), so the video opens on the page that matters. |
 | `warmup` | Paths opened off camera after `login`, so a dev server compiles them before the video starts. Leave it out when the scenario tests a failed load: the visit can fill the app's caches. |
 | `teardown` | Shell commands run after recording. Their failures are ignored. |
-| `clock` | `{ "fixedTime": "2027-02-15T10:00:00-06:00", "timezoneId": "America/Chicago" }`. Sets the browser's clock and time zone before `login`, so date-driven UI (a holiday notice, a deadline banner) shows on any day the run happens. It uses Playwright's [clock API](https://playwright.dev/docs/clock) and moves only the browser: when the server decides the date, fake it in `setup` or record a Blocked line. `timezoneId` is optional. |
+| `clock` | `{ "fixedTime", "timezoneId" }`, an ISO time and an optional IANA zone. Fixes the browser's date from `login` on, so date-driven UI shows on any day the run happens; timers keep running. It uses Playwright's [clock API](https://playwright.dev/docs/clock) and moves only the browser: a date the server decides needs `setup` to move it. |
 | `viewport` | `{ "width", "height" }`. The default is 1280×800, which keeps the captions readable in a PR's video player. |
 | `steps` | Run in order. Each one is drawn in the panel. |
 
