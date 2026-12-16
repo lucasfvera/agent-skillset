@@ -20,12 +20,14 @@ Check these first. Every violation produces flaky tests, parallel worker collisi
 - **[no-unproven-indirect-assertions]** Verify leak or security guarantees directly on the output, or confirm that injecting the leak causes an indirect spy assertion to fail.
 - **[test-live-export-not-leftover]** Import and test the live exported component or module used by production; remove specs that only exercise an unused leftover duplicate.
 - **[test-canonical-urls]** Assert canonical production URLs in tests rather than legacy or alternate paths that only pass through redirects.
+- **[canned-fakes]** Return fixed, canned values from shared fakes and mocks; a fake that recomputes production logic agrees with a broken implementation, so the test passes while production fails.
 - **[test-unauthenticated-when-middleware-allows]** Keep unauthenticated-path tests when the route's middleware does not reject missing sessions rather than assuming every endpoint is auth-gated identically.
 
 ## 2. Style & conventions (`[style]`)
 
 Check these after Pass 1. Align the spec to these patterns without crowding out `[issue]` findings.
 
+- **[damp-tests]** Write **DAMP** tests ([Descriptive And Meaningful Phrases](https://abseil.io/resources/swe-book/html/ch12.html#tests_and_code_sharing_dampcomma_not_dr)): every `expect` call sits in the test body, so each test reads on its own. Share arrange code only (fixtures, builders, render or act wrappers, module mocks). A named constant inside the `expect` is fine. When reuse and clarity pull apart in a test, clarity wins.
 - **[accessible-query-priority]** Query elements from most to least accessible (`getByRole` with name first, `getByTestId` last).
 - **[no-locator-type-assertions]** Use the element type provided by the query locator or matcher directly without redundant `as` casts.
 - **[test-user-event]** Drive user interactions with `user-event`, using `fireEvent` only when `user-event` cannot simulate the event.

@@ -118,6 +118,7 @@ Updater-only state for [`bmo-update-block-reviewer-skill`](SKILL.md). **Reviewer
 | `test-live-export-not-leftover` | `testing` | `issue` | 1+ | prose-only | `bmo-block-reviewer/references/testing.md` |
 | `test-canonical-urls` | `testing` | `issue` | 1+ | prose-only | `bmo-block-reviewer/references/testing.md` |
 | `test-unauthenticated-when-middleware-allows` | `testing` | `issue` | 1+ | prose-only | `bmo-block-reviewer/references/testing.md` |
+| `canned-fakes` | `testing` | `issue` | user | prose-only | `bmo-block-reviewer/references/testing.md` |
 | `accessible-query-priority` | `testing` | `style` | baseline | ast-grep (`testing-library`) | `bmo-block-reviewer/references/testing.md` |
 | `no-locator-type-assertions` | `testing` | `style` | 2 | ast-grep (`universal`) | `bmo-block-reviewer/references/testing.md` |
 | `test-user-event` | `testing` | `style` | 1+ | ast-grep (`testing-library`) | `bmo-block-reviewer/references/testing.md` |
@@ -133,3 +134,4 @@ Updater-only state for [`bmo-update-block-reviewer-skill`](SKILL.md). **Reviewer
 | `no-non-contract-negative-tests` | `testing` | `style` | 3 | prose-only | `bmo-block-reviewer/references/testing.md` |
 | `no-overlapping-method-tests` | `testing` | `style` | 2 | prose-only | `bmo-block-reviewer/references/testing.md` |
 | `test-names-describe-behavior` | `testing` | `style` | 3 | ast-grep + prose (`universal`) | `bmo-block-reviewer/references/testing.md` |
+| `damp-tests` | `testing` | `style` | user | prose-only | `bmo-block-reviewer/references/testing.md` |

@@ -49,7 +49,7 @@ Apply on every diff during Pass 1.
 
 ## Core — Style & conventions (`[style]`)
 
-Apply on every diff during Pass 2.
+Apply on every diff during Pass 2. In test files, `testing` [damp-tests] takes precedence over the extraction rules below.
 
 - **[real-contract-types]** Type values with the producing module's contract type directly; reserve `as` assertions for boundaries where narrowing is impossible.
 - **[schema-narrow-types]** Use schema-defined narrow types at validated boundaries rather than wide unions that upstream validation already constrained.

@@ -113,7 +113,7 @@ expect(published).toMatchObject({
 });
 ```
 
-- Encapsulate call matching in a typed helper (`findPublishedEvent`) rather than indexing `publishSpy.mock.calls[0][2]`, so unrelated telemetry or ordering changes do not make assertions brittle.
+- Encapsulate call matching in a typed helper (`findPublishedEvent`) rather than indexing `publishSpy.mock.calls[0][2]`, so unrelated telemetry or ordering changes do not make assertions brittle. The helper returns the event, and the `expect` stays in the test.
 
 ### Pattern B — Consumer boundary (service consumes queue/stream)
 
