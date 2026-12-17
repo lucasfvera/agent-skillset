@@ -344,10 +344,29 @@ const runTeardown = () => {
 };
 const browser = await chromium.launch({ channel: args.channel });
 
+// A fixed browser clock reaches date-driven UI (holiday notices, deadlines) whatever day the run happens.
+const clockOptions = scenario.clock?.timezoneId ? { timezoneId: scenario.clock.timezoneId } : {};
+async function newClockedContext(options) {
+  let ctx;
+  try {
+    ctx = await browser.newContext({ ...clockOptions, ...options });
+    if (scenario.clock?.fixedTime) {
+      if (!ctx.clock) throw new Error('scenario.clock needs Playwright 1.45 or newer');
+      await ctx.clock.setFixedTime(scenario.clock.fixedTime);
+    }
+    return ctx;
+  } catch (e) {
+    await ctx?.close().catch(() => {});
+    await browser.close().catch(() => {});
+    runTeardown();
+    fail(mask(String(e.message ?? e)).split('\n')[0]);
+  }
+}
+
 // `login` steps and `warmup` paths run off camera, so the video opens on the page that matters.
 let storageState;
 if (scenario.login?.length || scenario.warmup?.length) {
-  const offCamera = await browser.newContext({ viewport: appViewport });
+  const offCamera = await newClockedContext({ viewport: appViewport });
   const p = await offCamera.newPage();
   try {
     for (const step of scenario.login ?? []) await runStep(p, step, () => {});
@@ -362,7 +381,7 @@ if (scenario.login?.length || scenario.warmup?.length) {
   await offCamera.close();
   caption = '';
 }
-const context = await browser.newContext({
+const context = await newClockedContext({
   viewport,
   storageState,
   ...(recordVideo ? { recordVideo: { dir: out, size: viewport } } : {}),
