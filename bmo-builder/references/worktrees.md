@@ -42,6 +42,21 @@ test "$(realpath "$(git -C "$WORKTREE_PATH" rev-parse --show-toplevel)")" = "$(r
 git -C "$REPO_ROOT" worktree list --porcelain | grep -F "$(realpath "$WORKTREE_PATH")"
 ```
 
+## Environment preflight (gate, ≤ 5s)
+
+Run once inside each affected `WORKTREE_PATH` before Phase 3 begins to catch missing tools or expired auth up front (read-only checks only; zero installs or builds):
+
+1. **Manifest-matched runner on `PATH` (per worktree):** Check the binary matching the repo's manifest with `command -v` (or local `.venv/bin/pytest` for Python):
+   - **JS/TS (first match):** `pnpm-lock.yaml` → `pnpm`; `yarn.lock` → `yarn`; `bun.lock` / `bun.lockb` → `bun`; `packageManager` in `package.json` → that binary; `package-lock.json` or bare `package.json` → `npm`
+   - **Python (first match):** `uv.lock` → `uv`; `poetry.lock` → `poetry`; `pytest.ini` or `pytest` configured in `pyproject.toml` / `setup.cfg` → `pytest` (`PATH` or `.venv/bin/pytest`); bare `pyproject.toml` / `setup.cfg` → `python3`
+   - `go.mod` → `go`
+   - `Cargo.toml` → `cargo`
+   - `MODULE.bazel`, `WORKSPACE`, or `WORKSPACE.bazel` → `bazel`
+   - Repos with none of these manifests (e.g. docs/config only): record `no build manifest` and continue.
+2. **GitHub CLI auth (once per run):** Run `gh auth status` once to confirm valid authentication for PR creation.
+
+If a required runner is missing or `gh auth status` fails, **stop before Phase 3** (status `stopped`) and report the exact missing binary or `gh auth login` fix.
+
 Then print the table:
 
 ```markdown
@@ -57,4 +72,4 @@ Then print the table:
 
 Cleanup after merge: `git -C "$REPO_ROOT" worktree remove "$WORKTREE_PATH"`.
 
-**Done:** Every Proof check passed for every affected repo, and the worktrees table was printed.
+**Done:** Every Proof check and Environment preflight check passed for every affected repo (plus `gh auth status` once), and the worktrees table was printed.

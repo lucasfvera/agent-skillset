@@ -13,7 +13,7 @@ Execute every phase below **in order**, starting directly at Phase 1 planning re
 - `bmo-pr` / `bmo-stack-prs`: run automatically in `4c` after `4b` is green.
 - Single-unit plans still run `3a → 3e` once before Phase 4; multi-repo plans commit per git root only for repos in scope for `Un`.
 
-**No-subagent fallback:** When the host has no subagent tool, run `bmo-verifier` inline before opening code for `Un`, run `3c` (`bmo-block-reviewer`, `bmo-no-comments`, and triggered `bmo-diff-simplifier`) and `4a` domain reviews sequentially inline, and stop on locked-check disputes (cannot rule independently).
+**No-subagent fallback:** When the host has no subagent tool, run `bmo-verifier` inline before opening code for `Un`, run `3c` (`bmo-block-reviewer`, `bmo-no-comments`, and triggered `bmo-diff-simplifier`) and `4a` holistic final review (when not skipped) sequentially inline, and stop on behavioral locked-check disputes (cannot rule independently).
 
 **Interrupts & mid-flight revisions:** If the user sends "stop" or "abort", halt with status `stopped` and summarize done vs remaining units. If scope shifts mid-flight, update the plan's **Revision** section per `bmo-step-deliver`, restate scope, and continue.
 
@@ -46,21 +46,21 @@ Phase 1 writes only the plan file and edits zero source files.
 - **Stop** (`stopped`) if no plan file exists, or if **Open questions (blocked)** remain without `defaults: yes` from the user.
 - Record the absolute plan path, ordered units `U1..Uk`, and **Repos (n)** from the plan's git roots.
 - **Acceptance criteria check (required for 3a):** Verify every unit `U1..Uk` has concrete **Acceptance criteria**. When an existing `.plan.md` omits them on any unit, backfill them in place under `### Un`'s **Acceptance criteria** and log the change in **Revision** before Phase 2.
-- **LOC gate (hard cap 400 production LOC per unit):** Check every unit's `Estimated production LOC` (excluding tests, lockfiles, snapshots, SVGs, and generated code). Split any unit exceeding 400 production LOC into stacked `U1..Uk` units before Phase 2; if the user explicitly asked for a single unit/PR and it still exceeds 400 production LOC, **stop** (`stopped`) and ask once to choose between stacked PRs or approving the oversized slice—even when `defaults: yes` is set.
+- **LOC gate (default target ≤ 200, hard cap 400 production LOC per unit):** Check every unit's `Estimated production LOC` (excluding tests, lockfiles, snapshots, SVGs, and generated code); aim for **≤ 200 production LOC** per unit when slicing so human review stays tight. Split any unit exceeding 400 production LOC into stacked `U1..Uk` units before Phase 2; if the user explicitly asked for a single unit/PR and it still exceeds 400 production LOC, **stop** (`stopped`) and ask once to choose between stacked PRs or approving the oversized slice—even when `defaults: yes` is set.
 
 **Done:** Plan file exists on disk; every `U*` is listed in order with **Acceptance criteria** and ≤ 400 estimated production LOC (or explicit user approval); repos count is recorded; zero unresolved blocked questions remain.
 
 ---
 
-## Phase 2 — Worktrees (mandatory before deliver)
+## Phase 2 — Worktrees & preflight (mandatory before deliver)
 
-Read and follow [`references/worktrees.md`](references/worktrees.md) to pick the branch name and `WORKTREE_ID`, create or reuse one isolated worktree per affected repo, run repo bootstrap if present, and pass every Proof check (stop before Phase 3 with status `stopped` if setup or any Proof check fails).
+Read and follow [`references/worktrees.md`](references/worktrees.md) to pick the branch name and `WORKTREE_ID`, create or reuse one isolated worktree per affected repo, run repo bootstrap if present, pass every Proof check, and pass the fast (≤ 5s) **Environment preflight** (manifest-matched package manager/build runner on `PATH` per worktree, plus `gh auth status` once). Stop before Phase 3 with status `stopped` and the exact missing tool or auth fix if setup, Proof, or preflight fails.
 
 ### Isolation (holds through Phase 4)
 
 For each affected repo, every file edit, shell working directory (`cwd`), `git add` / `commit` / `push`, reviewer `GIT_ROOT`, and verification command targets that repo's `WORKTREE_PATH`, never `REPO_ROOT`. Child skills (`bmo-step-deliver`, `bmo-commit`, `bmo-pr`, `bmo-stack-prs`) inherit `WORKTREE_PATH` as their git root.
 
-**Done:** Every Proof check in `references/worktrees.md` passed and the worktrees table was printed.
+**Done:** Every Proof check and Environment preflight check in `references/worktrees.md` passed (including `gh auth status` once) and the worktrees table was printed.
 
 ---
 
@@ -68,13 +68,13 @@ For each affected repo, every file edit, shell working directory (`cwd`), `git a
 
 Repeat for **each** unit `U1`, `U2`, … in plan order until all units are done.
 
-**Stacked branches (2+ units in a repo):** Keep single-unit repos on `$BRANCH`. When 2+ units touch a repo, give each unit a stacked branch (~100–200 production LOC target, 400 hard cap, tests included): before `U1`, run `git -C "$WORKTREE_PATH" checkout -B "${BRANCH}-u1"`; before `Un` (`n > 1`), run `git -C "$WORKTREE_PATH" checkout -b "${BRANCH}-u${n}"` on top of the previous unit's committed tip.
+**Stacked branches (2+ units in a repo):** Keep single-unit repos on `$BRANCH`. When 2+ units touch a repo, give each unit a stacked branch (≤ 200 production LOC default target, 400 hard cap, tests included): before `U1`, run `git -C "$WORKTREE_PATH" checkout -B "${BRANCH}-u1"`; before `Un` (`n > 1`), run `git -C "$WORKTREE_PATH" checkout -b "${BRANCH}-u${n}"` on top of the previous unit's committed tip.
 
 **Unit baseline (`BASE_SHA`):** Right before `3a`, record `BASE_SHA=$(git -C "$WORKTREE_PATH" rev-parse HEAD)` for each repo in scope for `Un`.
 
-**Locked checks (holds 3b → 4c):** Every locked verifier file stays byte-identical (`git hash-object <path>` matches `Un`'s manifest) through `3b`, `3c`, `3d`, `3e`, and `4a` (including `run-checks.py --base` and `4a` `testing` findings). Route any required edit on a locked file through a fresh [`references/verifier-dispute.md`](references/verifier-dispute.md) subagent passing `PLAN_PATH`, `UNIT_ID`, `CHECK_REF`, `ARGUMENT`, `SKILLS_DIR`, `GIT_ROOT` = `WORKTREE_PATH`, that unit's recorded `BASE_SHA`, plus `OUT` and `BASE_URL` for scenarios:
-- **Behavioral disputes (`3b`):** **max 1 dispute per check**; a **keep** ruling is final (if still blocked, contradictory, or no subagent tool exists to rule, stop with `stopped` and report the conflict).
-- **Non-behavioral lint, style, or comment cleanups (`3c`, `3d`, `4a`):** use the same `verifier-dispute.md` subagent to rewrite without weakening assertions and refresh the manifest hash, without consuming the behavioral dispute cap (if ruled **keep**, leave the locked file unchanged and note why).
+**Locked checks (holds 3b → 4c):** Every locked verifier file stays byte-identical (`git hash-object <path>` matches `Un`'s manifest) through `3b`, `3c`, `3d`, `3e`, and `4a` (including `run-checks.py --base` and `4a` final review findings), split strictly by edit type:
+- **Behavioral edits (changing, relaxing, skipping, or deleting any existing assertion, query/matcher, expected value, test input, setup/fixture, mock/fake contract, test case, or `$OUT/scenario.json` step — and whenever in doubt):** Route through a fresh [`references/verifier-dispute.md`](references/verifier-dispute.md) subagent passing `PLAN_PATH`, `UNIT_ID`, `CHECK_REF`, `ARGUMENT`, `SKILLS_DIR`, `GIT_ROOT` = `WORKTREE_PATH`, that unit's recorded `BASE_SHA`, plus `OUT` and `BASE_URL` for scenarios (**max 1 dispute per check**; a **keep** ruling is final; if still blocked, contradictory, or no subagent tool exists to rule, stop with `stopped` and report the conflict).
+- **Non-behavioral edits to locked test files (`3c`, `3d`, `4a`, never `$OUT/scenario.json` — removing narrating comments, pure formatting/lint/import/type-only nits, or adding *new* test cases without altering, skipping, or relaxing any existing assertion, query/matcher, expected value, input, setup/fixture, or mock/fake contract):** Apply directly in the builder parent, compare against the pre-edit content (tool edit diff or pre-edit copy when untracked in `3c`/`3d`; `git -C "$WORKTREE_PATH" diff -- <path>` when tracked in `4a`) to confirm every existing assertion, query/matcher, fixture, and mock contract stayed intact, verify the locked test file exits `0` with all existing cases executed, refresh `git hash-object <path>` in `Un`'s manifest, and log `non-behavioral hash refresh: <reason>` in `Un`'s manifest.
 
 **Green check:** Test/CLI commands exit `0`; recording scenarios (`$OUT/scenario.json`) pass when `node "$SKILLS_DIR/bmo-record-evidence/record.mjs" --scenario "$OUT/scenario.json" --side after --out "$OUT" --video off [--base-url "$BASE_URL"]` exits `0` **and** `$OUT/after.json` reports `aborted === null && passed === total && total > 0`.
 
@@ -104,17 +104,17 @@ Spawn one fresh subagent per repo **in scope for `Un`** (run **sequentially** wh
 
 1. **Deterministic `ast-grep` pre-scan (before spawning AI subagents):** Per affected `WORKTREE_PATH`, run `python3 "$SKILLS_DIR/bmo-block-reviewer/checks/run-checks.py" --repo "$WORKTREE_PATH"`. On exit `1` or `[style]` hits, fix every `[issue]` and actionable `[style]` hit under `WORKTREE_PATH` (honoring **Locked checks**) and re-run until exit `0`, recording `Checked rules:`. On exit `2`, record `unavailable (prose fallback)`.
 2. **Parallel block review (one read-only subagent per digest block):** Render [`references/block-reviewer-subagent.md`](references/block-reviewer-subagent.md) with `SKILLS_DIR`, block name/text, file paths, work id, `DETERMINISTIC_SCAN_SUMMARY` (`Checked rules:` or `unavailable — evaluate all prose rules`, plus `bmo-no-comments runs in parallel (skip [comment-keep-list])`), and `GIT_ROOT` = `WORKTREE_PATH`.
-3. **Diff simplifier (`> 150` production LOC trigger):** Measure uncommitted production LOC (`git -C "$WORKTREE_PATH" diff --numstat` + untracked prod files, same exclusions as `3e`) per repo in scope; when `> 150`, spawn **one** read-only subagent in parallel via [`references/diff-simplifier-subagent.md`](references/diff-simplifier-subagent.md). Skip when `≤ 150`.
-4. **Comments ([`bmo-no-comments`](../bmo-no-comments/SKILL.md)):** Per repo in scope for `Un`, spawn **one** read-only subagent in parallel with step 2 using [`../bmo-no-comments/references/comment-hunter.md`](../bmo-no-comments/references/comment-hunter.md) verbatim, scoped to `Un`'s uncommitted diff plus untracked new files in that repo's `WORKTREE_PATH`.
+3. **Diff simplifier (`> 300` production LOC trigger):** Measure uncommitted production LOC (`git -C "$WORKTREE_PATH" diff --numstat` + untracked prod files, same exclusions as `3e`) per repo in scope; when `> 300`, spawn **one** read-only subagent in parallel via [`references/diff-simplifier-subagent.md`](references/diff-simplifier-subagent.md). Skip when `≤ 300`.
+4. **Comments ([`bmo-no-comments`](../bmo-no-comments/SKILL.md)):** Per repo in scope for `Un`, run `bmo-no-comments` Step 1's 0-comment pre-filter over `git -C "$WORKTREE_PATH" diff HEAD` plus untracked new files in `WORKTREE_PATH`; if zero comment-syntax lines match, record `0` comments and skip spawning; otherwise spawn **one** read-only subagent in parallel with step 2 using [`../bmo-no-comments/references/comment-hunter.md`](../bmo-no-comments/references/comment-hunter.md) verbatim.
 
 **Await** all subagent results before continuing.
 
-**Done for 3c:** `run-checks.py` exited `0` (or explicit `unavailable` fallback recorded); every digest block has a verdict with `Catalog:` populated; `bmo-diff-simplifier` returned a cut plan or `lean` verdict wherever prod LOC exceeded `150`; the comment hunter returned verdicts for every in-scope repo.
+**Done for 3c:** `run-checks.py` exited `0` (or explicit `unavailable` fallback recorded); every digest block has a verdict with `Catalog:` populated; `bmo-diff-simplifier` returned a cut plan or `lean` verdict wherever prod LOC exceeded `300`; the comment hunter returned verdicts (or the 0-comment pre-filter confirmed `0` comments) for every in-scope repo.
 
 ### 3d — Apply review fixes, comments & simplifications
 
 1. Merge block-reviewer findings, prioritizing `[issue]` before `[style]`.
-2. **Comments:** Read [`../bmo-no-comments/SKILL.md`](../bmo-no-comments/SKILL.md) and follow steps 2–3 (honoring **Locked checks**). Record any open `ENCODE` rules and `REVIEW` items in `Un`'s **Review digest** (`Unverified gaps`) and carry them into `4d`.
+2. **Comments:** Read [`../bmo-no-comments/SKILL.md`](../bmo-no-comments/SKILL.md) and follow steps 2–3 (skip when `3c` recorded `0` comments; honor **Locked checks**). Record any open `ENCODE` rules and `REVIEW` items in `Un`'s **Review digest** (`Unverified gaps`) and carry them into `4d`.
 3. **Simplifications (when triggered):** Verify each cut against upstream/sibling source, typecheck/lint, and a11y/visual constraints. Adopt `low`-fragility cuts; adopt `medium`-fragility cuts only when verified without private-internal coupling; reject `high`-fragility cuts with a one-line reason.
 4. **Apply** every `[issue]` fix, actionable `[style]` fix, and accepted simplification in the orchestrator under `WORKTREE_PATH`, honoring **Locked checks** and keeping fixes proportional. Re-run `Un`'s manifest checks (using the **Green check** definition) and narrow tests when edits touched behavior or structure (stop with smallest next action if a failure isn't a small in-unit fix).
 
@@ -137,21 +137,18 @@ Mark `Un` complete in run context. Complete `3c → 3d → 3e` for `Un` before s
 
 ## Phase 4 — Done
 
-### 4a — Final quality check (deterministic scan + parallel domain fan-out)
+### 4a — Final quality check (gated holistic cross-unit review)
 
-After all units are committed, run a **domain-scoped final review** per affected repo (`WORKTREE_PATH`), honoring **Locked checks** (route any finding on a locked verifier file through [`references/verifier-dispute.md`](references/verifier-dispute.md) with that file's `UNIT_ID` and recorded `BASE_SHA` so manifest hashes stay intact):
+**Skip `4a`** (recording `4a skipped`) when **all three** hold: the run has only a single unit (`U1`, no `U2+`), `3c` `bmo-block-reviewer` returned `0` `[issue]` findings, and `3d` made zero edits to production files.
 
-1. Run `python3 "$SKILLS_DIR/bmo-block-reviewer/checks/run-checks.py" --repo "$WORKTREE_PATH" --base <base>`. Fix any `[issue]` or actionable `[style]` hit before spawning domain subagents (record `unavailable` on exit `2`).
-2. Partition the full branch diff (`git -C "$WORKTREE_PATH" diff --name-only <base>...HEAD`, e.g. `origin/main...HEAD`) into touched domains:
-   - `frontend` (UI components, hooks, state, styles)
-   - `backend` (handlers, routes, services, wire schemas/protos, generated clients)
-   - `database` (SQL queries, stores, transactions, migrations)
-   - `testing` (`*.test.*`, `*.spec.*`, harnesses — **always include whenever production files changed**, even with zero test files in the diff, passing changed prod + test paths and loading `references/testing.md`)
-   - `core` (shared utilities/configs not covered above, if any)
-3. Spawn **one** parallel read-only subagent per non-empty domain using [`references/block-reviewer-subagent.md`](references/block-reviewer-subagent.md) with block name `Final diff — <domain>`, `DETERMINISTIC_SCAN_SUMMARY`, and that domain's changed paths.
-4. Merge findings (`[issue]` first, then `[style]`), fix actionable findings in `WORKTREE_PATH` (honoring **Locked checks**), narrow-verify, and commit the final quality fixes.
+Otherwise (multi-unit runs, any `3c` `[issue]`, or any `3d` production-file edit), run one holistic final review per affected repo (`WORKTREE_PATH`), honoring **Locked checks**:
 
-**Done for 4a:** Branch-diff scan exited `0` (or explicit fallback recorded); every touched domain (plus `testing` whenever prod files changed) has a final-diff verdict; all actionable findings are fixed and committed; every locked file hash still matches its unit's manifest.
+1. Run `python3 "$SKILLS_DIR/bmo-block-reviewer/checks/run-checks.py" --repo "$WORKTREE_PATH" --base <base>`, where `<base>` is the repo's integration base ref (e.g. `origin/main`, not `Un`'s `BASE_SHA`). Fix any `[issue]` or actionable `[style]` hit before spawning the reviewer (record `unavailable` on exit `2`).
+2. Determine touched domains from `git -C "$WORKTREE_PATH" diff --name-only <base>...HEAD` (`frontend`, `backend`, `database`, plus `testing` whenever test **or** production files changed).
+3. Spawn **one** read-only holistic cross-unit & contract reviewer subagent using [`references/block-reviewer-subagent.md`](references/block-reviewer-subagent.md) with block name `Final diff — cross-unit & contracts`, `BASE_REF` = `<base>`, `TOUCHED_DOMAINS` = only the touched `references/<domain>.md` files, `DETERMINISTIC_SCAN_SUMMARY`, and all changed paths, explicitly targeting cross-file contracts, wiring, shared types/APIs, security boundaries, and regressions across units.
+4. Fix actionable findings (`[issue]` first, then `[style]`) in `WORKTREE_PATH` (honoring **Locked checks**), narrow-verify, and commit the final quality fixes.
+
+**Done for 4a:** Either skipped on a clean single-unit run (`U1`, `0` `[issue]` in `3c`, zero `3d` production edits), or branch-diff scan exited `0` (or explicit fallback recorded), the holistic cross-unit & contract reviewer returned a verdict covering every touched domain (plus `testing` whenever prod files changed), all actionable findings are fixed and committed, and every locked file hash still matches its unit's manifest.
 
 ### 4b — Checks (gate before any PR)
 

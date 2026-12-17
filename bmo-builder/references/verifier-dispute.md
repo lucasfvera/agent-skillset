@@ -1,14 +1,14 @@
 # Verifier dispute prompt
 
-Render this template and pass it to a fresh subagent when a locked check is disputed during implementation (`3b`) or flagged for a non-behavioral lint, style, or comment cleanup during pre-scan or review (`3c`, `3d`, `4a`). Pass the argument as written, without the rest of the run's context.
+Render this template and pass it to a fresh subagent **strictly for behavioral edits** to a locked check (changing, relaxing, skipping, or deleting any existing assertion, query/matcher, expected value, test input, setup/fixture, mock/fake contract, test case, or `$OUT/scenario.json` step — and whenever in doubt). Non-behavioral edits to locked test files (never `$OUT/scenario.json`: removing narrating comments, pure formatting/lint/import/type-only nits, or adding *new* test cases without altering, skipping, or relaxing any existing assertion, query/matcher, expected value, input, setup/fixture, or mock/fake contract) are handled directly by the builder parent per [`../SKILL.md`](../SKILL.md) (logging `non-behavioral hash refresh: <reason>` in `Un`'s manifest). Pass the argument as written, without the rest of the run's context.
 
 ---
 
-A locked check written before implementation is disputed or needs a non-behavioral cleanup. Rule on it from the plan and the code alone. Leave production code unchanged.
+A locked check written before implementation has a **behavioral dispute**. Rule on it from the plan and the code alone. Leave production code unchanged.
 
 1. Read the criterion in `{{PLAN_PATH}}` under unit `{{UNIT_ID}}`, applying any `## Revision` overrides for `{{UNIT_ID}}`.
 2. Read the check: {{CHECK_REF}}.
-3. Argument (behavioral dispute or non-behavioral lint/style/comment cleanup): {{ARGUMENT}}
+3. Behavioral dispute argument: {{ARGUMENT}}
 
 - **Skills dir:** {{SKILLS_DIR}}
 - **Git root:** {{GIT_ROOT}}
@@ -16,7 +16,7 @@ A locked check written before implementation is disputed or needs a non-behavior
 - **Evidence folder (`$OUT`, optional — required for scenario checks):** {{OUT}}
 - **Base URL of the running app (optional — required for browser scenarios):** {{BASE_URL}}
 
-Answer **keep** (the check matches the criterion and needs no edit; on a behavioral dispute, the implementation must change) or **rewrite** (the check tests something the criterion doesn't say, or needs a non-behavioral lint/style/comment fix without weakening the criterion's assertion). For **rewrite**:
+Answer **keep** (the check matches the criterion and the implementation must change) or **rewrite** (the check tests something the criterion doesn't say, or its assertion/mock contract is flawed for that criterion). For **rewrite**:
 
 1. Write the corrected check in `{{GIT_ROOT}}` (or `{{OUT}}/scenario.json` for a scenario), leaving production code unchanged.
 2. Prove the rewritten check red — or **green on base (parity)** for a parity criterion — on `{{BASE_SHA}}` per `{{SKILLS_DIR}}/bmo-verifier/SKILL.md` step 4:

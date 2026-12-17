@@ -20,9 +20,11 @@ A fresh-context subagent, the **comment hunter**, judges the comments. Its fresh
 
 ## Steps
 
-1. **Hunt.** Spawn one read-only subagent with your host's subagent tool. Its prompt is [`references/comment-hunter.md`](references/comment-hunter.md) verbatim, then the scope (git root, base ref, and file list). Without a subagent tool, run that prompt yourself as a separate pass over the diff.
+1. **Pre-filter & hunt.** Run a deterministic **0-comment diff pre-filter** before spawning a subagent: strip the leading `+` from every added (`+`) line in the scoped diff (excluding `+++ ` file headers) and check those lines **plus** every line of any untracked new files in scope for comment syntax (`//`, `/*`, `*/`, `#`, `<!--`, `"""`, `'''`, `--`, or `^\s*\*`), **and** treat any diff hunk whose context lines contain block-comment delimiters (`/*`, `*/`, `<!--`, `-->`, `"""`, `'''`) as a match.
+   - **Zero matches (and pre-filter succeeded):** Record `No in-scope comments. Counts: 0`, skip spawning the subagent, and skip steps 2–3.
+   - **Any match (or pre-filter inconclusive):** Spawn one read-only subagent with your host's subagent tool. Its prompt is [`references/comment-hunter.md`](references/comment-hunter.md) verbatim, then the scope (git root, base ref, and file list). Without a subagent tool, run that prompt yourself as a separate pass over the diff.
 
-   **Done:** The report has a verdict line for every in-scope comment.
+   **Done:** Either the pre-filter confirmed zero comment-syntax lines across all added diff lines and untracked new files in scope, or the comment hunter returned a verdict line for every in-scope comment.
 
 2. **Check the report.** Validate every verdict before applying it:
    - Comment outside scope → **drop** (leave untouched).
@@ -40,7 +42,9 @@ A fresh-context subagent, the **comment hunter**, judges the comments. Its fresh
 
    Re-run the narrowest verification when a RESHAPE or ENCODE changed code.
 
-   **Done:** Every accepted DELETE, RESHAPE, and encoded ENCODE comment is gone from the diff; every out-of-scope ENCODE comment is kept and listed as an open rule; verification re-ran after any code change.
+   **Locked verifier test files (`bmo-builder`):** `DELETE` (removing narrating comments) and strictly non-behavioral `RESHAPE`/`ENCODE` edits (never `$OUT/scenario.json`: pure formatting/lint/import/type-only nits, pure renames/constant extraction, or adding *new* test cases without altering, skipping, or relaxing any existing assertion, query/matcher, expected value, input, setup/fixture, or mock/fake contract) apply directly—compare against pre-edit content (tool edit diff or pre-edit copy when untracked in `3c`/`3d`; `git -C "$WORKTREE_PATH" diff -- <path>` when tracked in `4a`) to confirm existing assertions, queries/matchers, fixtures, and mock contracts stayed intact, verify the locked test file exits `0` with all existing cases executed, refresh `git hash-object <path>` in `Un`'s manifest, and log `non-behavioral hash refresh: <reason>` in `Un`'s manifest. Route any `RESHAPE` or `ENCODE` that alters, relaxes, skips, or deletes an existing assertion, query/matcher, expected value, input, setup/fixture, mock/fake contract, or test case (and any doubtful case) through `bmo-builder`'s [`verifier-dispute.md`](../bmo-builder/references/verifier-dispute.md) subagent.
+
+   **Done:** Every accepted DELETE, RESHAPE, and encoded ENCODE comment is gone from the diff; every out-of-scope ENCODE comment is kept and listed as an open rule; verification re-ran after any code change; any edited locked test file still passes and has a refreshed manifest hash.
 
 4. **Report.** Counts per verdict, each RESHAPE and ENCODE with its in-diff symbol, open rules, and REVIEW comments with the rule each claims.
 
