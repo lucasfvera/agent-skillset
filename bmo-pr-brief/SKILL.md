@@ -56,24 +56,24 @@ The worktree stays as fetched: review mode makes no edits and no commits.
 Write `<owner>-<repo>-pr-<n>.md` to the host's artifact directory when it has one, otherwise to `/tmp`, in this order:
 
 1. **Header:**
-   - **Verdict:** `<Request changes | Comment | Approve>` · `<b> blocking · <c> to post · <f> follow-ups` · `Merge risk: <level>`. The verdict is the GitHub review you'd submit: **Request changes** with any Blocking finding, **Comment** with only comments to post or follow-ups, **Approve** with none. Each count links to its group.
+   - **Verdict:** `<Request changes | Comment | Approve>` · `<b> blocking · <c> to post · <f> follow-ups` · `Merge risk: <level>`. The verdict is the GitHub review you'd submit: **Request changes** with any Blocking finding, **Comment** with only comments to post or follow-ups, **Approve** with none. Each non-zero count links to its `###` heading (`#blocking`, `#comments-to-post`, `#follow-ups`).
    - **PR:** `[#<n> <original title>](<url>)` by `@<author>` · `<base> <- <head>` · `<Open | Draft | Merged | Closed>`
    - **Size:** `+<add> / -<del>` across `<changedFiles>` files (`<prod>` prod LOC, `<other>` test/generated LOC; `⚠️ > 400 prod LOC` when over)
    - **CI on GitHub:** `<passed>/<total> passing`, naming failing or pending checks (latest run per check name), or `None reported`
-   - **Evidence:** `<videos> videos, <stills> stills`, or `None:` and the `Skipped` or `Blocked` line that explains it
+   - **Evidence:** `<videos> videos, <stills> stills` (or assertion counts when `--video off` ran server-only), or `None:` with the `Skipped`/`Blocked` line or `nothing observable`
    - **Worktree:** `WORKTREE_PATH`
 2. **The shadow PR:** its title as a heading, then its body exactly as step 2 wrote it.
 3. **`## For the author`**, after a horizontal rule. Every finding goes in exactly one group, and an empty group is left out:
-   - **Blocking:** red checks, `[issue]` findings, failed evidence assertions, and merge-risk `[code]` fixes. Each opens with a bold one-line title naming the problem, then one line on why it blocks (the impact and the evidence behind it, such as a probe or a red check). When it points at a line, its `path:line` and ready-to-paste comment follow and carry the detail.
-   - **Comments to post:** the other findings that point at a line (`[style]`, comment-hunter verdicts). Each is a ready-to-paste review comment under its `path:line`.
-   - **Follow-ups:** the rest the reviewer raises or checks, one line each: merge-risk `[body]` and `[evidence]` fixes, description claims the diff doesn't back, and an original title that fails the repo's title gate. A check that passed leaves nothing to raise.
+   - **`### Blocking`:** red checks, `[issue]` findings, failed evidence assertions, and merge-risk `[code]` fixes. Each opens with a bold one-line title naming the problem, then one line on why it blocks (the impact and the evidence behind it, such as a probe or a red check). When it points at a line, its `path:line` and ready-to-paste comment follow and carry the detail.
+   - **`### Comments to post`:** the other findings that point at a line (`[style]`, comment-hunter verdicts). Each is a ready-to-paste review comment under its `path:line`.
+   - **`### Follow-ups`:** the rest the reviewer raises or checks, one line each: merge-risk `[body]` and `[evidence]` fixes, description claims the diff doesn't back, and an original title that fails the repo's title gate. A check that passed leaves nothing to raise.
 
    End every finding with its **source**: `checks`, `review`, `comment hunter`, `evidence` or `merge risk`. A finding several sources raised is listed once, naming each source.
 
    Write every ready-to-paste comment to the author in plain words: the problem, then the change you'd suggest.
 
    Give every ready-to-paste comment a **comment link**, worked out from the hunks of `git diff <base_ref>...HEAD`:
-   - **In the diff** (the line sits inside a hunk): `https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 hex of the file path>R<line>`, with `R<line>` for a line on the PR's head and `L<line>` for a deleted line on the base. GitHub's docs don't cover this anchor; it is how github.com builds its diff links.
+   - **In the diff** (the line sits inside a hunk): `https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256>R<line>`, where `<sha256>` is the lowercase hex SHA-256 of the repo-relative path with no trailing newline (`printf '%s' "<path>" | shasum -a 256`; new path for renames, old path for deleted files), with `R<line>` for a line on the PR's head and `L<line>` for a deleted line on the base. GitHub's docs don't cover this anchor; it is how github.com builds its diff links.
    - **Outside the diff** (an untouched file, or a line outside every hunk): GitHub takes inline review comments only on diff lines, so the link is the PR's Conversation tab, `https://github.com/<owner>/<repo>/pull/<n>`, and the comment's first line is its `path:line`.
 
-**Done:** The brief has the header, the full shadow PR, and every step 2 finding in exactly one **For the author** group with its source, each ready-to-paste comment with its comment link, and a verdict and counts that match the groups; the reply gives the brief's path, `WORKTREE_PATH`, and its cleanup command (`git -C "$REPO_ROOT" worktree remove "$WORKTREE_PATH"`), and asks the reviewer to confirm the first in-diff comment link lands on its line.
+**Done:** The brief has the header, the full shadow PR, and every step 2 finding in exactly one **For the author** group with its source, each ready-to-paste comment with its comment link, and a verdict and counts that match the groups; the reply gives the brief's path, `WORKTREE_PATH`, and its cleanup command (`git -C "$REPO_ROOT" worktree remove "$WORKTREE_PATH"`), and asks the reviewer to confirm the first in-diff comment link lands on its line (when there is one).

@@ -52,7 +52,7 @@ Pick observables a reviewer would trust without reading the code: a DB row, a re
 
 An outcome is **server-only** (a refused request, a row not written) when a search of the repo finds no UI caller (component, page, hook) of the changed code. With a caller, the outcome is on screen: record that screen. A server-only outcome runs with `--video off`: the `run` rows and the assertion counts are the proof, and a video of the app looking unchanged would mislead.
 
-**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for the Verification section that names which change isn't recorded and the step 1 `missing` line or unreachable state behind it. The headline change is the one recorded, every on-screen outcome is recorded on screen, and each `--video off` run rests on a caller search that found no UI caller.
+**Done:** The mode is recorded. Every change the PR title names has an observable with a matching `assert` or `screenshot` step, or a line for the Verification section that names which change isn't recorded and the step 1 `missing` line or unreachable state behind it. The headline change is the one recorded, every on-screen outcome is recorded on screen, and each server-only `--video off` run rests on a caller search that found no UI caller.
 
 ## 3. Write the scenario
 
