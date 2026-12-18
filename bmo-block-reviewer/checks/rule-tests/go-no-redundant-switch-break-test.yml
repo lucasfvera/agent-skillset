@@ -1,0 +1,74 @@
+id: go-no-redundant-switch-break
+valid:
+  - |
+    package demo
+    func Handle(x int) {
+      switch x {
+      case 1:
+        doOne()
+      case 2:
+        // intentionally empty
+      default:
+        doDefault()
+      }
+    }
+  - |
+    package demo
+    func EarlyExit(x int, stop bool) {
+      switch x {
+      case 1:
+        if stop {
+          break
+        }
+        doRest()
+      }
+    }
+  - |
+    package demo
+    func LabeledBreak(xs []int) {
+    outer:
+      for _, x := range xs {
+        switch x {
+        case 0:
+          break outer
+        }
+      }
+    }
+  - |
+    package demo
+    func LoopInsideCase(x int, ys []int) {
+      switch x {
+      case 1:
+        for _, y := range ys {
+          if y < 0 {
+            break
+          }
+        }
+      }
+    }
+invalid:
+  - |
+    package demo
+    func Handle(x int) {
+      switch x {
+      case 1:
+        doOne()
+        break
+      }
+    }
+  - |
+    package demo
+    func HandleDefault(x int) {
+      switch x {
+      default:
+        break
+      }
+    }
+  - |
+    package demo
+    func TypeSwitch(v any) {
+      switch v.(type) {
+      case string:
+        break
+      }
+    }

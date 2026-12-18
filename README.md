@@ -20,7 +20,7 @@ Diagram sources live in [`docs/diagrams/`](docs/diagrams/): open a `.excalidraw`
 
 | Skill | When to use it |
 |-------|----------------|
-| `/bmo-block-reviewer` | Deterministic `ast-grep` pre-scan (`checks/run-checks.py`, auto-detected stack profiles, diff-line ratchet) + two-pass findings-first AI review: Pass 1 (`[issue]`) catches correctness, contract, security, performance, and false-test defects; Pass 2 (`[style]`) checks conventions across domain catalogs (`core`, `frontend`, `backend`, `database`, `testing`). |
+| `/bmo-block-reviewer` | Deterministic `ast-grep` pre-scan (`checks/run-checks.py`, auto-detected stack profiles, diff-line ratchet) + two-pass findings-first AI review: Pass 1 (`[issue]`) catches correctness, contract, security, performance, and false-test defects; Pass 2 (`[style]`) checks conventions across domain catalogs (`core`, `frontend`, `backend`, `database`, `go`, `testing`). |
 | `/bmo-commit` | Creates a git commit strictly from staged changes without editing files or running formatters, matching the repository's commit style. |
 | `/bmo-diff-simplifier` | Read-only audit that finds removable production LOC via upstream/platform reuse, DRY consolidation, and KISS cuts without changing behavior; runs standalone or as a `bmo-builder` Phase `3c` subagent when a unit exceeds 200 production LOC or touches security-sensitive code. |
 | `/bmo-doc-design` | Design criteria for any document or artifact page: content in the reader's order, point-stating headings, a picture per section, colour as meaning, and a reporting tone instead of a pitch. |

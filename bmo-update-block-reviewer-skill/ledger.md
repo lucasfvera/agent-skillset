@@ -1,6 +1,6 @@
 # Block reviewer learnings ledger
 
-Updater-only state for [`bmo-update-block-reviewer-skill`](SKILL.md). **Reviewers (`bmo-block-reviewer`) never read this file**; active rules live in [`../bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.md) (`core`) and [`../bmo-block-reviewer/references/`](../bmo-block-reviewer/references/) (`frontend`, `backend`, `database`, `testing`).
+Updater-only state for [`bmo-update-block-reviewer-skill`](SKILL.md). **Reviewers (`bmo-block-reviewer`) never read this file**; active rules live in [`../bmo-block-reviewer/SKILL.md`](../bmo-block-reviewer/SKILL.md) (`core`) and [`../bmo-block-reviewer/references/`](../bmo-block-reviewer/references/) (`frontend`, `backend`, `database`, `go`, `testing`).
 
 ## Promotion thresholds
 
@@ -103,6 +103,41 @@ Updater-only state for [`bmo-update-block-reviewer-skill`](SKILL.md). **Reviewer
 | `skip-empty-table-backfill` | `database` | `style` | seeded | prose-only | `bmo-block-reviewer/references/database.md` |
 | `single-use-vendor-error-codes` | `database` | `style` | seeded | ast-grep (`universal`) | `bmo-block-reviewer/references/database.md` |
 | `no-custom-uuid-guards` | `database` | `style` | seeded | ast-grep (`universal`) | `bmo-block-reviewer/references/database.md` |
+| `go-handle-errors` | `go` | `issue` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-no-panic-for-errors` | `go` | `issue` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-bound-goroutine-lifetimes` | `go` | `issue` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-no-context-in-struct` | `go` | `issue` | baseline | ast-grep + prose (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-no-copy-sync-or-pointer-types` | `go` | `issue` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-no-shadowing-bugs` | `go` | `issue` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-crypto-rand-for-secrets` | `go` | `issue` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-no-mutable-global-state` | `go` | `issue` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-no-cmp-in-prod` | `go` | `issue` | baseline | ast-grep (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-no-t-fatal-in-goroutine` | `go` | `issue` | baseline | ast-grep + prose (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-isolated-hermetic-tests` | `go` | `issue` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-use-any` | `go` | `style` | baseline | ast-grep (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-no-import-dot` | `go` | `style` | baseline | ast-grep (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-no-blank-import-in-lib` | `go` | `style` | baseline | ast-grep (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-context-first-param` | `go` | `style` | baseline | ast-grep (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-no-context-todo` | `go` | `style` | baseline | ast-grep + prose (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-formatting-and-line-breaks` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-package-and-file-layout` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-no-screaming-snake-const` | `go` | `style` | baseline | ast-grep + prose (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-concise-contextual-names` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-receiver-naming` | `go` | `style` | baseline | ast-grep + prose (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-doc-comments` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-indent-error-flow` | `go` | `style` | baseline | ast-grep + prose (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-no-redundant-switch-break` | `go` | `style` | baseline | ast-grep (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-no-yoda-conditionals` | `go` | `style` | baseline | ast-grep (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-error-messages-and-wrapping` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-interfaces-and-types` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-values-over-pointer-helpers` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-literals-slices-and-formatting` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-assertions-in-test-body` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-test-helper-marks-t-helper` | `go` | `style` | baseline | ast-grep + prose (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-useful-test-failures` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
+| `go-no-reflect-deepequal-in-tests` | `go` | `style` | baseline | ast-grep (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-no-slash-in-subtest-name` | `go` | `style` | baseline | ast-grep + prose (`go`) | `bmo-block-reviewer/references/go.md` |
+| `go-test-error-semantics` | `go` | `style` | baseline | prose-only | `bmo-block-reviewer/references/go.md` |
 | `no-settimeout-sleeps` | `testing` | `issue` | 2 | ast-grep (`universal`) | `bmo-block-reviewer/references/testing.md` |
 | `test-contract-types` | `testing` | `issue` | 3 | prose-only | `bmo-block-reviewer/references/testing.md` |
 | `type-parameterized-test-spies` | `testing` | `issue` | 1+ | ast-grep (`jasmine`) | `bmo-block-reviewer/references/testing.md` |

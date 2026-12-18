@@ -1,0 +1,69 @@
+id: go-context-first-param
+valid:
+  - |
+    package svc
+    import "context"
+    func Fetch(ctx context.Context, id string) error { return nil }
+  - |
+    package svc
+    import "context"
+    type Server struct{}
+    func (s *Server) Handle(ctx context.Context, id string) (context.Context, error) {
+      return ctx, nil
+    }
+  - |
+    package svc
+    import "context"
+    func Merge(ctx1, ctx2 context.Context, id string) error { return nil }
+  - |
+    package svc
+    import "context"
+    func Pair(ctx1 context.Context, ctx2 context.Context) error { return nil }
+  - |
+    package svc
+    import "context"
+    type Store interface {
+      Load(ctx context.Context, id string) (string, error)
+    }
+  - |
+    package svc
+    import "context"
+    func Derive() (string, context.Context) { return "", nil }
+invalid:
+  - |
+    package svc
+    import "context"
+    func Fetch(id string, ctx context.Context) error { return nil }
+  - |
+    package svc
+    import "context"
+    type Server struct{}
+    func (s *Server) Handle(id string, ctx context.Context) error { return nil }
+  - |
+    package svc
+    import "context"
+    type Store interface {
+      Load(id string, ctx context.Context) (string, error)
+    }
+  - |
+    package svc
+    import "context"
+    type Handler func(id string, ctx context.Context) error
+  - |
+    package svc
+    import "context"
+    var fn = func(id string, ctx context.Context) error { return nil }
+  - |
+    package svc
+    import (
+      "context"
+      "testing"
+    )
+    func setup(t *testing.T, ctx context.Context) {}
+  - |
+    package svc
+    import "context"
+    func FetchGeneric[T any](id string, ctx context.Context) (T, error) {
+      var zero T
+      return zero, nil
+    }

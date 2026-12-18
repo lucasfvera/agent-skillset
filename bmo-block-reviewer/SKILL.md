@@ -17,13 +17,15 @@ This skill covers a delivery-digest block, a PR-fix slice, or a holistic cross-u
    python3 "<SKILLS_DIR>/bmo-block-reviewer/checks/run-checks.py" --repo "<GIT_ROOT>" [--base <base>]
    ```
    - Exit `0` or `1`: fold any returned `[issue]` and `[style]` hits into your findings list, and **skip re-evaluating the rule IDs listed under `Checked rules:`** during the AI passes below. (`[issue]` findings block `ship`.)
+   - **Mixed-language diffs:** `Checked rules:` is language-scoped (`go-*` covers `.go` only; non-`go-*` covers JS/TS/HTML/CSS only) — skip an ID only on the language it scanned.
    - Exit `2` (`ast-grep` unavailable): note `Deterministic scan: unavailable (prose fallback)` and evaluate all prose rules below as backup.
 2. **Inspect the diff:** Read the actual changed files and `git diff` (plus one sibling file when checking pattern consistency). Use handoff text (digest, verification notes, PR comment) as supporting context only; if the diff is unavailable, state that the review is limited by missing code context. Treat work explicitly marked for a later unit as **Deferred (out of scope)**, not a finding.
 3. **Load matching domain catalogs:** Always apply the **Core** rules below, plus only the domain files triggered by the changed paths:
    - **Frontend** ([`references/frontend.md`](references/frontend.md)) — UI components, signals/hooks, reactive forms or view state, templates, accessibility, CSS/SCSS/design tokens.
    - **Backend** ([`references/backend.md`](references/backend.md)) — HTTP/gRPC/message handlers, routes, middleware, SDK wrappers, services, wire schemas/protos, generated clients.
    - **Database** ([`references/database.md`](references/database.md)) — SQL or document-store queries, repositories/stores, data converters, DB transactions, schema constraints, migrations.
-   - **Testing** ([`references/testing.md`](references/testing.md)) — Unit, component, and integration specs (`*.test.*`, `*.spec.*`), fixtures, spies/mocks, test harnesses.
+   - **Go** ([`references/go.md`](references/go.md)) — Go production code, modules, and tests (`*.go`, `go.mod`, `go.work`).
+   - **Testing** ([`references/testing.md`](references/testing.md)) — Unit, component, and integration specs (`*.test.*`, `*.spec.*`, `*_test.go`), fixtures, spies/mocks, test harnesses.
 4. **Pass 1 — Strict issues (`[issue]`):** Check remaining (non-`Checked rules`) **Core → Strict issues** and each loaded domain's **Strict issues** section first. Trace failure paths, boundary validation, status codes, resource locks, and whether tests can pass when production is broken.
 5. **Pass 2 — Style & conventions (`[style]`):** Check remaining (non-`Checked rules`) **Core → Style & conventions** and each loaded domain's **Style & conventions** section second. Recommend minimal local edits or existing framework/platform built-ins; cite only catalog rules triggered by this diff.
 
@@ -33,7 +35,7 @@ This skill covers a delivery-digest block, a PR-fix slice, or a holistic cross-u
 
 ## Core — Strict issues (`[issue]`)
 
-Apply on every diff during Pass 1.
+Apply on every diff during Pass 1. JS/TS-only rules (`[no-any]`, `[catch-unknown-not-any]`, `[strict-equality]`, `[object-hasown-for-dictionary-lookups]`, `[no-empty-string-as-undefined]`) apply only to JS/TS files and defer to [`references/go.md`](references/go.md) on `.go` files.
 
 - **[no-any]** Type every value, parameter, and return path explicitly; replace `any` with the concrete contract type or `unknown` narrowed by a guard.
 - **[catch-unknown-not-any]** Bind `catch (err: unknown)` and narrow with `instanceof Error` or a typed guard before reading error properties.
@@ -49,7 +51,7 @@ Apply on every diff during Pass 1.
 
 ## Core — Style & conventions (`[style]`)
 
-Apply on every diff during Pass 2. In test files, `testing` [damp-tests] takes precedence over [extract-named-predicates], [extract-nullish-chains] and [extract-for-testability].
+Apply on every diff during Pass 2. On `.go` files, JS/TS-only rules (`[export-type-guard-with-const-map]`, `[use-path-aliases-not-relative-parents]`, `[unambiguous-unabbreviated-identifiers]`, `[optional-callbacks-over-noop-initializers]`, `[single-return-formatters]`, `[extract-nullish-chains]`, `[type-appropriate-operations]`, `[remove-redundant-type-checks]`, `[no-redundant-membership-guards]`) defer to [`references/go.md`](references/go.md). In test files, `testing` [damp-tests] takes precedence over [extract-named-predicates], [extract-nullish-chains] and [extract-for-testability].
 
 - **[real-contract-types]** Type values with the producing module's contract type directly; reserve `as` assertions for boundaries where narrowing is impossible.
 - **[schema-narrow-types]** Use schema-defined narrow types at validated boundaries rather than wide unions that upstream validation already constrained.
@@ -85,7 +87,7 @@ Keep the response short and findings-first. List all `[issue]` findings before `
 - [style] [<rule-id>] <what is wrong, why it matters here, what to change>
 
 Deterministic scan: <ran (profiles: …; N checked rules; X issue, Y style) | unavailable (prose fallback)>
-Catalog: core[, frontend, backend, database, testing] — <triggered rule-ids or none>
+Catalog: core[, frontend, backend, database, go, testing] — <triggered rule-ids or none>
 
 What is fine:
 - <one or two notably solid points only if worth saying>

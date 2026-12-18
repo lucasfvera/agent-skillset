@@ -1,0 +1,29 @@
+id: go-no-yoda-conditionals
+valid:
+  - |
+    package demo
+    func Check(status string, err error, n int, ok bool) bool {
+      if err != nil {
+        return false
+      }
+      if status == "ok" && n != 0 && ok == true {
+        return 0 <= n && n < 10
+      }
+      return 1 == 1
+    }
+invalid:
+  - |
+    package demo
+    func Check(err error) bool { return nil != err }
+  - |
+    package demo
+    func Check(status string) bool { return "ok" == status }
+  - |
+    package demo
+    func Check(n int) bool { return 0 == n }
+  - |
+    package demo
+    func Check(ok bool) bool { return true == ok }
+  - |
+    package demo
+    func Check(r rune) bool { return 'a' != r }

@@ -1,0 +1,33 @@
+id: go-no-t-fatal-in-goroutine
+language: Go
+severity: error
+files:
+  - '**/*_test.go'
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Do not call `t.Fatal`/`t.FailNow`/`t.Skip*` from a spawned goroutine; call `t.Error` and `return` (or send the error on a channel) instead."
+note: "`FailNow` and `SkipNow` call `runtime.Goexit()` on the current goroutine rather than stopping the test goroutine, which leaves goroutines dangling or hides failures. Report errors with `t.Error`/`t.Errorf` and return, or propagate errors to the test goroutine."
+metadata:
+  domain: go
+  tier: issue
+  coverage: partial
+  languages: [Go]
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: selector_expression
+    regex: ^(t|b|tb)\.(Fatal|Fatalf|FailNow|Skip|Skipf|SkipNow)$
+  inside:
+    kind: go_statement
+    stopBy:
+      kind: call_expression
+      has:
+        field: function
+        kind: selector_expression
+        regex: ^(t|b)\.Run$

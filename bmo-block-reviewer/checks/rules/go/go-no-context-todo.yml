@@ -1,0 +1,20 @@
+id: go-no-context-todo
+language: Go
+severity: warning
+ignores:
+  - '**/*_test.go'
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Replace `context.TODO()` in production code with the caller's propagated `context.Context`."
+note: "`context.TODO()` is a temporary placeholder that silently drops caller cancellation, deadlines, and request metadata. Accept and forward `ctx context.Context` from the caller."
+metadata:
+  domain: go
+  tier: style
+  coverage: partial
+  languages: [Go]
+rule:
+  pattern: context.TODO()

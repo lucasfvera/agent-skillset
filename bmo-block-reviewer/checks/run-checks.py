@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Portable, diff-scoped ast-grep runner for bmo-block-reviewer.
 
-Auto-detects active rule profiles from the target repo's package.json and
-tsconfig.json (read-only), runs ast-grep on changed files/lines (or the full
-repo with --all), and prints findings in bmo-block-reviewer format.
+Auto-detects active rule profiles from the target repo's manifests
+(package.json, tsconfig.json, go.mod, go.work) and scanned source files
+(read-only), runs ast-grep on changed files/lines (or the full repo with --all),
+and prints findings in bmo-block-reviewer format.
 
 Exit codes:
   0  Zero [issue] findings (may still report [style] warnings unless --fail-on-style)
@@ -30,8 +31,29 @@ CHECKS_DIR = Path(__file__).resolve().parent
 RULES_DIR = CHECKS_DIR / "rules"
 SGCONFIG_PATH = CHECKS_DIR / "sgconfig.yml"
 
-SUPPORTED_EXTS = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".html", ".css", ".scss"}
-IGNORED_PARTS = {".worktrees", "node_modules", "dist", "build", "coverage", ".angular", ".next", ".git"}
+JS_TS_WEB_EXTS = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".html", ".css", ".scss"}
+GO_EXTS = {".go"}
+SUPPORTED_EXTS = JS_TS_WEB_EXTS | GO_EXTS
+IGNORED_PARTS = {
+    ".worktrees",
+    "node_modules",
+    "dist",
+    "build",
+    "coverage",
+    ".angular",
+    ".next",
+    ".git",
+    "vendor",
+}
+GENERATED_GO_SUFFIXES = (".pb.go", ".pb.gw.go", "_gen.go", "_generated.go")
+LANGUAGE_EXTS: dict[str, frozenset[str]] = {
+    "typescript": frozenset({".ts", ".mts", ".cts"}),
+    "tsx": frozenset({".tsx"}),
+    "javascript": frozenset({".js", ".jsx", ".mjs", ".cjs"}),
+    "html": frozenset({".html"}),
+    "css": frozenset({".css", ".scss"}),
+    "go": frozenset({".go"}),
+}
 TSCONFIG_WALK_IGNORED_DIRS = IGNORED_PARTS | {
     "target",
     "vendor",
@@ -58,6 +80,7 @@ ALL_PROFILES = (
     "firestore",
     "zod",
     "path-aliases",
+    "go",
 )
 PINNED_AST_GREP_PKG = "@ast-grep/cli@0.51.0"
 
@@ -692,75 +715,217 @@ def collect_deps(repo_root: Path) -> dict[str, str]:
     return deps
 
 
+def is_generated_go_filename(name: str) -> bool:
+    lower = name.lower()
+    return lower.endswith(GENERATED_GO_SUFFIXES) or (
+        lower.startswith("zz_generated.") and lower.endswith(".go")
+    )
+
+
+def is_ignored_path(rel_path: Path) -> bool:
+    return bool(set(rel_path.parts) & IGNORED_PARTS) or is_generated_go_filename(rel_path.name)
+
+
+def _relative_for_ignore(repo_root: Path, path: Path) -> Path:
+    if path.is_absolute():
+        try:
+            return path.relative_to(repo_root)
+        except ValueError:
+            try:
+                return path.resolve().relative_to(repo_root.resolve())
+            except ValueError:
+                return Path(path.name)
+    return path
+
+
+def _walk_supported_exts(root_dir: Path, stop_when: set[str] | None = None) -> set[str]:
+    exts: set[str] = set()
+    for dirpath, dirnames, filenames in os.walk(root_dir, followlinks=False):
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if d not in TSCONFIG_WALK_IGNORED_DIRS
+            and not d.startswith("bazel-")
+            and not os.path.islink(os.path.join(dirpath, d))
+        )
+        for fname in filenames:
+            if is_generated_go_filename(fname):
+                continue
+            ext = Path(fname).suffix.lower()
+            if ext in SUPPORTED_EXTS:
+                exts.add(ext)
+                if stop_when is not None and stop_when <= exts:
+                    return exts
+    return exts
+
+
+def _walk_lang_presence(root_dir: Path, need_js_ts: bool, need_go: bool) -> tuple[bool, bool]:
+    found_js_ts = not need_js_ts
+    found_go = not need_go
+    if found_js_ts and found_go:
+        return True, True
+    for dirpath, dirnames, filenames in os.walk(root_dir, followlinks=False):
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if d not in TSCONFIG_WALK_IGNORED_DIRS
+            and not d.startswith("bazel-")
+            and not os.path.islink(os.path.join(dirpath, d))
+        )
+        for fname in filenames:
+            if is_generated_go_filename(fname):
+                continue
+            ext = Path(fname).suffix.lower()
+            if not found_js_ts and ext in JS_TS_WEB_EXTS:
+                found_js_ts = True
+            elif not found_go and ext in GO_EXTS:
+                found_go = True
+            if found_js_ts and found_go:
+                return True, True
+    return found_js_ts, found_go
+
+
+def collect_target_exts(repo_root: Path, targets: list[Path]) -> set[str]:
+    exts: set[str] = set()
+    for target in targets:
+        rel = _relative_for_ignore(repo_root, target)
+        if target.is_file():
+            if is_ignored_path(rel):
+                continue
+            ext = target.suffix.lower()
+            if ext in SUPPORTED_EXTS:
+                exts.add(ext)
+        elif target.is_dir():
+            if set(rel.parts) & IGNORED_PARTS:
+                continue
+            exts.update(_walk_supported_exts(target, stop_when=SUPPORTED_EXTS))
+            if exts >= SUPPORTED_EXTS:
+                break
+    return exts
+
+
+def _has_js_ts_manifest(root_dir: Path) -> bool:
+    for name in ("package.json", "tsconfig.json", "tsconfig.base.json"):
+        if (root_dir / name).is_file():
+            return True
+    for sub in ("packages", "apps"):
+        subdir = root_dir / sub
+        if subdir.is_dir():
+            if any(subdir.glob("*/package.json")) or any(subdir.glob("*/tsconfig.json")):
+                return True
+    return False
+
+
+def _has_go_manifest(root_dir: Path) -> bool:
+    return (root_dir / "go.mod").is_file() or (root_dir / "go.work").is_file()
+
+
 def detect_profiles(repo_root: Path, targets: list[Path] | None = None) -> list[str]:
-    profiles = ["universal"]
-    deps = collect_deps(repo_root)
-
-    angular_ver = deps.get("@angular/core")
-    if angular_ver is not None:
-        profiles.append("angular")
-        major = parse_major_version(angular_ver)
-        if major is not None and major >= 19:
-            profiles.append("angular-v19")
-
-    if "react" in deps:
-        profiles.append("react")
-
-    has_jasmine = any(k in deps for k in ("jasmine", "jasmine-core", "@types/jasmine"))
-    has_paths = False
-    tsconfig_cache: dict[Path, dict] = {}
-
-    def record_cfg(cfg: dict | None) -> None:
-        nonlocal has_jasmine, has_paths
-        if not cfg:
-            return
-        if cfg.get("aliases"):
-            has_paths = True
-        types = cfg.get("types")
-        if isinstance(types, list) and "jasmine" in types:
-            has_jasmine = True
+    want_js_ts = False
+    want_go = False
 
     if targets:
-        for target in targets:
-            if target.is_file():
-                record_cfg(find_tsconfig_for_file(target, repo_root, tsconfig_cache))
-            elif target.is_dir():
-                record_cfg(find_tsconfig_for_file(target / "_", repo_root, tsconfig_cache))
-                if not has_paths:
-                    for ts_path in _iter_tsconfig_files_in_dir(target):
-                        record_cfg(resolve_tsconfig(ts_path, tsconfig_cache))
-                        if has_paths:
-                            break
-            if has_paths and has_jasmine:
-                break
+        target_exts = collect_target_exts(repo_root, targets)
+        has_dir_target = any(t.is_dir() for t in targets)
+        if target_exts:
+            want_js_ts = bool(target_exts & JS_TS_WEB_EXTS)
+            want_go = bool(target_exts & GO_EXTS)
+        if has_dir_target or not target_exts:
+            for target in targets:
+                if target.is_dir():
+                    if _has_js_ts_manifest(target):
+                        want_js_ts = True
+                    if _has_go_manifest(target):
+                        want_go = True
+            if not target_exts and not has_dir_target:
+                if _has_js_ts_manifest(repo_root):
+                    want_js_ts = True
+                if _has_go_manifest(repo_root):
+                    want_go = True
     else:
-        root_cfg_path = (
-            repo_root / "tsconfig.json"
-            if (repo_root / "tsconfig.json").is_file()
-            else (repo_root / "tsconfig.base.json" if (repo_root / "tsconfig.base.json").is_file() else None)
-        )
-        if root_cfg_path is not None:
-            record_cfg(resolve_tsconfig(root_cfg_path, tsconfig_cache))
-        for sub in ("packages", "apps"):
-            subdir = repo_root / sub
-            if subdir.is_dir():
-                for ts_path in sorted(subdir.glob("*/tsconfig.json")):
-                    record_cfg(resolve_tsconfig(ts_path, tsconfig_cache))
+        want_js_ts = _has_js_ts_manifest(repo_root)
+        want_go = _has_go_manifest(repo_root)
+        if not (want_js_ts and want_go):
+            want_js_ts, want_go = _walk_lang_presence(
+                repo_root, need_js_ts=not want_js_ts, need_go=not want_go
+            )
 
-    if has_jasmine:
-        profiles.append("jasmine")
+    profiles: list[str] = []
+    if want_js_ts:
+        profiles.append("universal")
+        deps = collect_deps(repo_root)
 
-    if any(k.startswith("@testing-library/") for k in deps):
-        profiles.append("testing-library")
+        angular_ver = deps.get("@angular/core")
+        if angular_ver is not None:
+            profiles.append("angular")
+            major = parse_major_version(angular_ver)
+            if major is not None and major >= 19:
+                profiles.append("angular-v19")
 
-    if any(k in deps for k in ("firebase", "@angular/fire", "@google-cloud/firestore")):
-        profiles.append("firestore")
+        if "react" in deps:
+            profiles.append("react")
 
-    if "zod" in deps:
-        profiles.append("zod")
+        has_jasmine = any(k in deps for k in ("jasmine", "jasmine-core", "@types/jasmine"))
+        has_paths = False
+        tsconfig_cache: dict[Path, dict] = {}
 
-    if has_paths:
-        profiles.append("path-aliases")
+        def record_cfg(cfg: dict | None) -> None:
+            nonlocal has_jasmine, has_paths
+            if not cfg:
+                return
+            if cfg.get("aliases"):
+                has_paths = True
+            types = cfg.get("types")
+            if isinstance(types, list) and "jasmine" in types:
+                has_jasmine = True
+
+        if targets:
+            for target in targets:
+                if target.is_file():
+                    record_cfg(find_tsconfig_for_file(target, repo_root, tsconfig_cache))
+                elif target.is_dir():
+                    record_cfg(find_tsconfig_for_file(target / "_", repo_root, tsconfig_cache))
+                    if not has_paths:
+                        for ts_path in _iter_tsconfig_files_in_dir(target):
+                            record_cfg(resolve_tsconfig(ts_path, tsconfig_cache))
+                            if has_paths:
+                                break
+                if has_paths and has_jasmine:
+                    break
+        else:
+            root_cfg_path = (
+                repo_root / "tsconfig.json"
+                if (repo_root / "tsconfig.json").is_file()
+                else (repo_root / "tsconfig.base.json" if (repo_root / "tsconfig.base.json").is_file() else None)
+            )
+            if root_cfg_path is not None:
+                record_cfg(resolve_tsconfig(root_cfg_path, tsconfig_cache))
+            for sub in ("packages", "apps"):
+                subdir = repo_root / sub
+                if subdir.is_dir():
+                    for ts_path in sorted(subdir.glob("*/tsconfig.json")):
+                        record_cfg(resolve_tsconfig(ts_path, tsconfig_cache))
+
+        if has_jasmine:
+            profiles.append("jasmine")
+
+        if any(k.startswith("@testing-library/") for k in deps):
+            profiles.append("testing-library")
+
+        if any(k in deps for k in ("firebase", "@angular/fire", "@google-cloud/firestore")):
+            profiles.append("firestore")
+
+        if "zod" in deps:
+            profiles.append("zod")
+
+        if has_paths:
+            profiles.append("path-aliases")
+
+    if want_go:
+        profiles.append("go")
+
+    if not profiles:
+        profiles.append("universal")
 
     return profiles
 
@@ -886,8 +1051,7 @@ def collect_diff_targets(
     targets: list[Path] = []
     filtered_lines: dict[str, set[int]] = {}
     for rel in rel_paths:
-        parts = set(Path(rel).parts)
-        if parts & IGNORED_PARTS:
+        if is_ignored_path(Path(rel)):
             continue
         full = repo_root / rel
         if not full.is_file() or full.suffix.lower() not in SUPPORTED_EXTS:
@@ -901,11 +1065,18 @@ def collect_diff_targets(
     return targets, filtered_lines, label
 
 
+def parse_rule_top_language(yaml_text: str) -> str:
+    match = re.search(r"^language:\s*([A-Za-z0-9_+-]+)", yaml_text, re.M)
+    return match.group(1).strip() if match else "TypeScript"
+
+
 def parse_rule_languages(yaml_text: str) -> list[str]:
     match = re.search(r"^\s*languages:\s*\[([^\]]+)\]", yaml_text, re.M)
-    if not match:
-        return ["TypeScript"]
-    return [item.strip().strip("'\"") for item in match.group(1).split(",") if item.strip()]
+    if match:
+        langs = [item.strip().strip("'\"") for item in match.group(1).split(",") if item.strip()]
+        if langs:
+            return langs
+    return [parse_rule_top_language(yaml_text)]
 
 
 def parse_rule_id(yaml_text: str) -> str:
@@ -918,8 +1089,20 @@ def parse_rule_coverage(yaml_text: str) -> str:
     return match.group(1) if match else "full"
 
 
-def materialize_rules(profiles: list[str], temp_dir: Path) -> tuple[Path, list[str], list[str]]:
+def _language_matches_exts(lang: str, target_exts: set[str]) -> bool:
+    exts = LANGUAGE_EXTS.get(lang.lower())
+    if exts is None:
+        return True
+    return bool(exts & target_exts)
+
+
+def materialize_rules(
+    profiles: list[str], temp_dir: Path, target_exts: set[str] | None = None
+) -> tuple[Path, list[str], list[str]]:
     """Copy active profile rules into temp_dir, expanding multi-language variants.
+
+    When target_exts is provided, only rules (and language variants) matching
+    at least one scanned file extension are materialized and reported.
 
     Returns (sgconfig_path, full_rule_ids, partial_rule_ids).
     """
@@ -937,15 +1120,33 @@ def materialize_rules(profiles: list[str], temp_dir: Path) -> tuple[Path, list[s
             base_id = parse_rule_id(raw)
             if not base_id:
                 continue
+            langs = parse_rule_languages(raw)
+            active_langs = (
+                langs
+                if target_exts is None
+                else [lang for lang in langs if _language_matches_exts(lang, target_exts)]
+            )
+            if not active_langs:
+                continue
             if parse_rule_coverage(raw) == "partial":
                 partial_ids.append(base_id)
             else:
                 full_ids.append(base_id)
-            langs = parse_rule_languages(raw)
-            for idx, lang in enumerate(langs):
-                if idx == 0:
+            top_lang = parse_rule_top_language(raw)
+            for idx, lang in enumerate(active_langs):
+                if idx == 0 and lang.lower() == top_lang.lower():
                     dest = rule_out / f"{base_id}.yml"
                     dest.write_text(raw, encoding="utf-8")
+                elif idx == 0:
+                    variant = re.sub(
+                        r"^language:\s*\S+",
+                        f"language: {lang}",
+                        raw,
+                        count=1,
+                        flags=re.M,
+                    )
+                    dest = rule_out / f"{base_id}.yml"
+                    dest.write_text(variant, encoding="utf-8")
                 else:
                     suffix = lang.lower()
                     variant = re.sub(
@@ -991,8 +1192,12 @@ def run_scan(
     if not targets:
         return [], [], []
 
+    target_exts = collect_target_exts(repo_root, targets)
+    if not target_exts:
+        return [], [], []
+
     with tempfile.TemporaryDirectory(prefix="bmo-ast-grep-") as tmp:
-        cfg, full_ids, partial_ids = materialize_rules(profiles, Path(tmp))
+        cfg, full_ids, partial_ids = materialize_rules(profiles, Path(tmp), target_exts=target_exts)
         if not full_ids and not partial_ids:
             return [], [], []
 
@@ -1025,7 +1230,7 @@ def run_scan(
     resolved_repo_root = repo_root.resolve()
     for item in matches:
         file_rel = str(item.get("file") or "").removeprefix("./")
-        if set(Path(file_rel).parts) & IGNORED_PARTS:
+        if is_ignored_path(Path(file_rel)):
             continue
         start = ((item.get("range") or {}).get("start") or {})
         end = ((item.get("range") or {}).get("end") or {})
@@ -1176,11 +1381,14 @@ def self_test() -> int:
         (root / "tsconfig.json").write_text(
             '{\n  // paths\n  "compilerOptions": { "paths": { "@app/*": ["./src/*"] } }\n}\n'
         )
+        (root / "go.mod").write_text("module example.com/demo\n\ngo 1.24\n")
         profs = detect_profiles(root)
         assert profs == list(ALL_PROFILES), profs
         _, full_ids, partial_ids = materialize_rules(profs, root / "mat")
-        assert len(full_ids) + len(partial_ids) == 39, (len(full_ids), len(partial_ids))
+        assert len(full_ids) + len(partial_ids) == 55, (len(full_ids), len(partial_ids))
         assert not (set(full_ids) & set(partial_ids))
+        assert parse_rule_languages("id: demo\nlanguage: Go\n") == ["Go"]
+        assert parse_rule_languages("id: demo\n") == ["TypeScript"]
 
     # 5. Run ast-grep test on all bundled rules
     sg_cmd = resolve_ast_grep()
@@ -1196,7 +1404,7 @@ def self_test() -> int:
         sys.stderr.write(res.stdout + "\n" + res.stderr + "\n")
         return res.returncode
 
-    # 6. Verify every materialized language variant (TS, TSX, JS, HTML, CSS) parses and scans
+    # 6. Verify every materialized language variant (TS, TSX, JS, HTML, CSS, Go) parses and scans
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "a.ts").write_text("const ok = a === b;\n")
@@ -1204,7 +1412,8 @@ def self_test() -> int:
         (root / "c.js").write_text("const bad = a == b;\n")
         (root / "d.html").write_text('<img src="x.png" width="10" height="10" />\n')
         (root / "e.css").write_text(".box { color: #ff0000; }\n")
-        targets = [root / n for n in ("a.ts", "b.tsx", "c.js", "d.html", "e.css")]
+        (root / "f.go").write_text("package demo\n\nvar x interface{}\n")
+        targets = [root / n for n in ("a.ts", "b.tsx", "c.js", "d.html", "e.css", "f.go")]
         findings, _, _ = run_scan(sg_cmd, root, list(ALL_PROFILES), targets, None)
         hit_ids = {f["rule_id"] for f in findings}
         for expected in (
@@ -1212,6 +1421,7 @@ def self_test() -> int:
             "use-ng-optimized-image",
             "preserve-semantic-roles-and-a11y",
             "prefer-design-tokens",
+            "go-use-any",
         ):
             assert expected in hit_ids, (expected, hit_ids)
 
@@ -1615,6 +1825,189 @@ def self_test() -> int:
         assert "@pkg/util/fmt" in base_notes["packages/alpha/src/feat/view.ts"], base_notes
         assert "@mod/item" in base_notes["packages/beta/src/feat/view.ts"], base_notes
         assert "@core/auth" in base_notes["src/feat/page.ts"], base_notes
+
+    # 11. Go support: Go-only (go.mod), Bazel-style without go.mod, mixed TS+Go, vendor & generated
+    #     Go ignoring, zero cross-language checked-rule leakage, JS-only variant rewrite, and
+    #     diff-line ratchet on .go / *_test.go files.
+    with tempfile.TemporaryDirectory() as tmp:
+        # 11a. Go-only repo with go.mod + vendor/ + generated files
+        go_repo = Path(tmp) / "go-only"
+        (go_repo / "vendor" / "dep").mkdir(parents=True)
+        (go_repo / "pkg").mkdir(parents=True)
+        (go_repo / "go.mod").write_text("module example.com/svc\n\ngo 1.24\n")
+        clean_go = go_repo / "pkg" / "clean.go"
+        clean_go.write_text(
+            "package pkg\n\n"
+            "import (\n"
+            '  "context"\n'
+            '  "fmt"\n'
+            ")\n\n"
+            "func Load(ctx context.Context, id string) (any, error) {\n"
+            "  defer func() { _ = ctx.Err() }()\n"
+            "  if err := ctx.Err(); err != nil {\n"
+            '    return nil, fmt.Errorf("load %q: %w", id, err)\n'
+            "  }\n"
+            "  return id, nil\n"
+            "}\n"
+        )
+        # Generated & vendor files with intentional violations must never fire
+        for gen_rel in (
+            "vendor/dep/dep.go",
+            "pkg/api.pb.go",
+            "pkg/api.pb.gw.go",
+            "pkg/wire_gen.go",
+            "pkg/mocks_generated.go",
+            "pkg/zz_generated.deepcopy.go",
+        ):
+            (go_repo / gen_rel).write_text(
+                'package dep\nimport . "fmt"\nvar x interface{}\nconst BAD_CONST = 1\n'
+            )
+
+        assert detect_profiles(go_repo) == ["go"], detect_profiles(go_repo)
+        assert detect_profiles(go_repo, [clean_go]) == ["go"]
+        # Even when universal+go are both passed, Go-only targets must leak ZERO non-Go rules
+        go_findings, go_checked, go_partial = run_scan(
+            sg_cmd, go_repo, ["universal", "go"], [go_repo], None
+        )
+        assert go_findings == [], go_findings
+        all_go_reported = set(go_checked) | set(go_partial)
+        assert len(all_go_reported) == 16, (len(all_go_reported), sorted(all_go_reported))
+        assert all(r.startswith("go-") for r in all_go_reported), sorted(all_go_reported)
+
+        # Generated-only target reports zero checked rules and zero findings
+        gen_findings, gen_checked, gen_partial = run_scan(
+            sg_cmd, go_repo, ["go"], [go_repo / "pkg" / "api.pb.go"], None
+        )
+        assert gen_findings == [] and gen_checked == [] and gen_partial == []
+
+        # cmd/app/main.go (package main) allows blank imports, while cmd/app/internal/db/db.go
+        # (non-main library package under cmd/) must still flag go-no-blank-import-in-lib.
+        (go_repo / "cmd" / "app" / "internal" / "db").mkdir(parents=True)
+        cmd_main = go_repo / "cmd" / "app" / "main.go"
+        cmd_main.write_text('package main\n\nimport _ "net/http/pprof"\n\nfunc main() {}\n')
+        cmd_lib = go_repo / "cmd" / "app" / "internal" / "db" / "db.go"
+        cmd_lib.write_text('package db\n\nimport _ "github.com/lib/pq"\n')
+        cmd_findings, _, _ = run_scan(sg_cmd, go_repo, ["go"], [cmd_main, cmd_lib], None)
+        assert [(f["file"], f["rule_id"]) for f in cmd_findings] == [
+            ("cmd/app/internal/db/db.go", "go-no-blank-import-in-lib"),
+        ], cmd_findings
+
+        # 11b. Go repo without go.mod (Bazel/monorepo style)
+        bazel_repo = Path(tmp) / "bazel-go"
+        (bazel_repo / "services" / "billing").mkdir(parents=True)
+        (bazel_repo / "BUILD.bazel").write_text("# root\n")
+        bazel_go = bazel_repo / "services" / "billing" / "handler.go"
+        bazel_go.write_text('package billing\n\nconst MAX_RETRIES = 3\n')
+        assert detect_profiles(bazel_repo) == ["go"], detect_profiles(bazel_repo)
+        assert detect_profiles(bazel_repo, [bazel_repo]) == ["go"]
+        bz_findings, bz_checked, bz_partial = run_scan(
+            sg_cmd, bazel_repo, detect_profiles(bazel_repo), [bazel_repo], None
+        )
+        assert [f["rule_id"] for f in bz_findings] == ["go-no-screaming-snake-const"], bz_findings
+        assert all(r.startswith("go-") for r in set(bz_checked) | set(bz_partial))
+
+        # 11c. Mixed TS + Go repo: per-target scoping + JS-only variant rewrite
+        mixed = Path(tmp) / "mixed"
+        mixed.mkdir()
+        (mixed / "package.json").write_text('{"dependencies": {"zod": "^3.24.0"}}\n')
+        (mixed / "go.mod").write_text("module example.com/mixed\n\ngo 1.24\n")
+        ts_file = mixed / "app.ts"
+        ts_file.write_text("const bad = a == b;\n")
+        js_file = mixed / "script.js"
+        js_file.write_text("const bad = a == b;\n")
+        go_file = mixed / "svc.go"
+        go_file.write_text("package svc\n\nvar payload interface{}\n")
+
+        full_mixed_profs = detect_profiles(mixed)
+        assert "universal" in full_mixed_profs and "go" in full_mixed_profs and "zod" in full_mixed_profs, full_mixed_profs
+        assert detect_profiles(mixed, [go_file]) == ["go"]
+        ts_only_profs = detect_profiles(mixed, [ts_file])
+        assert "universal" in ts_only_profs and "go" not in ts_only_profs, ts_only_profs
+
+        _, ts_checked, ts_partial = run_scan(sg_cmd, mixed, full_mixed_profs, [ts_file], None)
+        ts_all = set(ts_checked) | set(ts_partial)
+        assert not any(r.startswith("go-") for r in ts_all), sorted(ts_all)
+        assert "prefer-design-tokens" not in ts_all and "preserve-semantic-roles-and-a11y" not in ts_all
+
+        js_findings, js_checked, js_partial = run_scan(sg_cmd, mixed, ["universal"], [js_file], None)
+        assert "strict-equality" in {f["rule_id"] for f in js_findings}, js_findings
+        assert "strict-equality" in js_checked and "no-any" not in (set(js_checked) | set(js_partial))
+
+        mix_findings, mix_checked, mix_partial = run_scan(
+            sg_cmd, mixed, full_mixed_profs, [ts_file, go_file], None
+        )
+        mix_hits = {f["rule_id"] for f in mix_findings}
+        assert {"strict-equality", "go-use-any"} <= mix_hits, mix_hits
+        mix_all = set(mix_checked) | set(mix_partial)
+        assert "strict-equality" in mix_all and "go-use-any" in mix_all
+
+        # 11d. Diff-line ratchet (--base) on .go and *_test.go files
+        git_go = Path(tmp) / "git-go"
+        git_go.mkdir()
+        git_checked(git_go, "init")
+        git_checked(git_go, "checkout", "-B", "main")
+        (git_go / "go.mod").write_text("module example.com/ratchet\n\ngo 1.24\n")
+        svc = git_go / "svc.go"
+        svc.write_text(
+            "package ratchet\n\n"
+            'import "context"\n\n'
+            "var preExisting interface{}\n\n"
+            "func Keep(ctx context.Context) error {\n"
+            "  return ctx.Err()\n"
+            "}\n"
+        )
+        git_checked(git_go, "add", "go.mod", "svc.go")
+        git_checked(git_go, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "base")
+
+        git_checked(git_go, "checkout", "-b", "feat")
+        # Shift preExisting down by 2 lines, add committed context.TODO(), add *_test.go violation,
+        # plus vendor/ and *.pb.go noise that must be ignored.
+        svc.write_text(
+            "package ratchet\n\n"
+            'import "context"\n'
+            'import "fmt"\n\n'
+            "// clean header\n"
+            "var preExisting interface{}\n\n"
+            "func Keep(ctx context.Context) error {\n"
+            "  defer func() { _ = ctx.Err() }()\n"
+            "  if err := ctx.Err(); err != nil {\n"
+            '    return fmt.Errorf("keep: %w", err)\n'
+            "  }\n"
+            "  return nil\n"
+            "}\n\n"
+            "func Added() context.Context {\n"
+            "  return context.TODO()\n"
+            "}\n"
+        )
+        svc_test = git_go / "svc_test.go"
+        svc_test.write_text(
+            "package ratchet\n\n"
+            'import "testing"\n\n'
+            "func TestWorker(t *testing.T) {\n"
+            "  go func() {\n"
+            '    t.Fatalf("bad in goroutine")\n'
+            "  }()\n"
+            "}\n"
+        )
+        (git_go / "vendor" / "ext").mkdir(parents=True)
+        (git_go / "vendor" / "ext" / "ext.go").write_text("package ext\nvar x interface{}\n")
+        (git_go / "api.pb.go").write_text("package ratchet\nvar pb interface{}\n")
+        git_checked(git_go, "add", "svc.go", "svc_test.go", "vendor/ext/ext.go", "api.pb.go")
+        git_checked(git_go, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "feat")
+
+        diff_targets, diff_lines, _ = collect_diff_targets(git_go, "main")
+        assert sorted(t.name for t in diff_targets) == ["svc.go", "svc_test.go"], diff_targets
+        diff_profs = detect_profiles(git_go, diff_targets)
+        assert diff_profs == ["go"], diff_profs
+        diff_findings, diff_checked, diff_partial = run_scan(
+            sg_cmd, git_go, diff_profs, diff_targets, diff_lines
+        )
+        hit_pairs = [(f["file"], f["line"], f["rule_id"]) for f in diff_findings]
+        assert hit_pairs == [
+            ("svc_test.go", 7, "go-no-t-fatal-in-goroutine"),
+            ("svc.go", 18, "go-no-context-todo"),
+        ], (hit_pairs, diff_lines)
+        assert all(r.startswith("go-") for r in set(diff_checked) | set(diff_partial))
 
     sys.stderr.write(res.stdout.strip() + "\nrun-checks self-test passed\n")
     return 0

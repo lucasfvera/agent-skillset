@@ -126,7 +126,7 @@ Spawn one fresh subagent per repo **in scope for `Un`** (run **sequentially** wh
 
 1. Read [`bmo-commit`](../bmo-commit/SKILL.md).
 2. Stage **only** files changed for `Un` in each in-scope repo's `WORKTREE_PATH`.
-3. **Pre-commit LOC gate (hard cap 400 production LOC):** Sum added+deleted lines from `git -C "$WORKTREE_PATH" diff --cached --numstat` across production files (excluding `*.test.*`, `*.spec.*`, lockfiles, snapshots, `*.svg`, generated files). If over 400 without prior user approval, unstage uncoupled files into `Un+1` (committing `Un` at ≤ 400) or **stop and ask** before committing.
+3. **Pre-commit LOC gate (hard cap 400 production LOC):** Sum added+deleted lines from `git -C "$WORKTREE_PATH" diff --cached --numstat` across production files (excluding `*.test.*`, `*.spec.*`, `*_test.go`, lockfiles, snapshots, `*.svg`, generated files). If over 400 without prior user approval, unstage uncoupled files into `Un+1` (committing `Un` at ≤ 400) or **stop and ask** before committing.
 4. Run `/bmo-commit` on that worktree's index. If the index is empty after staging, stop (`stopped`) and report.
 
 **Done for 3e:** Staged prod LOC ≤ 400 (or user-approved); every locked file hash matches `Un`'s manifest; each in-scope worktree has a new commit (`git -C "$WORKTREE_PATH" log -1`); zero commits landed in `REPO_ROOT`.
@@ -150,7 +150,7 @@ Mark `Un` complete in run context. Complete `3c → 3d → 3e` for `Un` before s
 Otherwise, run final review per affected repo (`WORKTREE_PATH`), honoring **Locked checks**:
 
 1. Run `python3 "$SKILLS_DIR/bmo-block-reviewer/checks/run-checks.py" --repo "$WORKTREE_PATH" --base <base>`, where `<base>` is the repo's integration base ref (e.g. `origin/main`, not `Un`'s `BASE_SHA`). Fix any `[issue]` or actionable `[style]` hit before spawning reviewers (record `unavailable` on exit `2`).
-2. Determine touched domains from `git -C "$WORKTREE_PATH" diff --name-only <base>...HEAD` (`frontend`, `backend`, `database`, plus `testing` whenever test **or** production files changed) and check whether `<base>...HEAD` touches **security-sensitive changes** (by path or diff logic).
+2. Determine touched domains from `git -C "$WORKTREE_PATH" diff --name-only <base>...HEAD` (`frontend`, `backend`, `database`, `go` whenever `*.go`/`go.mod`/`go.work` changed, plus `testing` whenever test **or** production files changed) and check whether `<base>...HEAD` touches **security-sensitive changes** (by path or diff logic).
 3. Spawn read-only reviewer subagent(s) via [`references/block-reviewer-subagent.md`](references/block-reviewer-subagent.md) with `BASE_REF` = `<base>`, `TOUCHED_DOMAINS` = touched `references/<domain>.md` files, `DETERMINISTIC_SCAN_SUMMARY`, and all changed paths:
    - **Always:** `Final diff — cross-unit & contracts`, targeting cross-file contracts, wiring, shared types/APIs, security boundaries, and regressions across units.
    - **In parallel when `<base>...HEAD` touches security-sensitive changes:** a dedicated adversarial `Final diff — security` reviewer applying `bmo-block-reviewer/SKILL.md` Core rules + `TOUCHED_DOMAINS`, auditing fail-closed parsing, multi-encoding/traversal/delimiter bypasses, protocol downgrades, origin/header trust boundaries, token/secret sanitization, and authz edge cases.

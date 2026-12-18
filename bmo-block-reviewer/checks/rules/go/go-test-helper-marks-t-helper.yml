@@ -1,0 +1,82 @@
+id: go-test-helper-marks-t-helper
+language: Go
+severity: warning
+files:
+  - '**/*_test.go'
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Call `t.Helper()` at the start of test helpers that take `*testing.T`/`testing.TB` and can fail the test."
+note: "Calling `t.Helper()` ensures `go test` attributes failure file and line numbers to the calling test rather than inside the helper body."
+metadata:
+  domain: go
+  tier: style
+  coverage: partial
+  languages: [Go]
+rule:
+  any:
+    - kind: function_declaration
+    - kind: method_declaration
+  all:
+    - has:
+        field: name
+        not:
+          regex: ^(Test|Benchmark|Fuzz|Example)
+    - has:
+        field: parameters
+        kind: parameter_list
+        has:
+          kind: parameter_declaration
+          all:
+            - has:
+                field: name
+                kind: identifier
+                pattern: $T
+            - has:
+                field: type
+                any:
+                  - kind: pointer_type
+                    has:
+                      kind: qualified_type
+                      regex: ^testing\.[TBF]$
+                  - kind: qualified_type
+                    regex: ^testing\.TB$
+    - has:
+        field: body
+        kind: block
+        all:
+          - has:
+              stopBy:
+                kind: func_literal
+              kind: call_expression
+              has:
+                field: function
+                kind: selector_expression
+                all:
+                  - has:
+                      field: operand
+                      pattern: $T
+                  - has:
+                      field: field
+                      kind: field_identifier
+                      regex: ^(Fatal|Fatalf|FailNow|Error|Errorf|Fail)$
+          - not:
+              has:
+                stopBy:
+                  kind: func_literal
+                kind: call_expression
+                has:
+                  field: function
+                  kind: selector_expression
+                  all:
+                    - has:
+                        field: operand
+                        pattern: $T
+                    - has:
+                        field: field
+                        kind: field_identifier
+                        regex: ^Helper$

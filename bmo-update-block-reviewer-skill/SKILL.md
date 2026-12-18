@@ -7,7 +7,7 @@ argument-hint: "[optional session id or filename fragment; default all pending]"
 
 # Update block reviewer from PR feedback
 
-Turn **pending inbox captures** from [`bmo-respond-pr-review`](../bmo-respond-pr-review/SKILL.md) into deduplicated review rules for [`bmo-block-reviewer`](../bmo-block-reviewer/SKILL.md) and its domain catalogs (`frontend`, `backend`, `database`, `testing`). Audit state and unpromoted 1-source style candidates live in [`ledger.md`](ledger.md), never in the reviewer's context.
+Turn **pending inbox captures** from [`bmo-respond-pr-review`](../bmo-respond-pr-review/SKILL.md) into deduplicated review rules for [`bmo-block-reviewer`](../bmo-block-reviewer/SKILL.md) and its domain catalogs (`frontend`, `backend`, `database`, `go`, `testing`). Audit state and unpromoted 1-source style candidates live in [`ledger.md`](ledger.md), never in the reviewer's context.
 
 **Input:** `$ARGUMENTS` is an optional session `id` or filename fragment. If omitted, process **all** files in `inbox/pending/`.
 
@@ -20,7 +20,7 @@ Turn **pending inbox captures** from [`bmo-respond-pr-review`](../bmo-respond-pr
 | Field | Type | Notes |
 |-------|------|-------|
 | `id` | slug | kebab-case, stable across sessions |
-| `domain` | enum | `core` \| `frontend` \| `backend` \| `database` \| `testing` |
+| `domain` | enum | `core` \| `frontend` \| `backend` \| `database` \| `go` \| `testing` |
 | `tier` | enum | `issue` (correctness, contract, security, perf, false/flaky test) \| `style` (structure, conventions, readability, test ergonomics) |
 | `rule` | string | One-line positive-target rule + brief why (`- **[id]** <what to write>; <why/guardrail>.`). No file paths or verbatim PR quotes |
 | `sources` | string[] | `owner/repo#number` list stored only in [`ledger.md`](ledger.md) |
@@ -46,13 +46,13 @@ Filter by `$ARGUMENTS` when provided. If no files match, report "no pending capt
 Read [references/extraction-rules.md](references/extraction-rules.md). For each thread:
 
 1. Ask: **what general rule would have caught or prevented this feedback?**
-2. Classify **`domain`** (`core`, `frontend`, `backend`, `database`, `testing`) by the file layer the rule governs.
+2. Classify **`domain`** (`core`, `frontend`, `backend`, `database`, `go`, `testing`) by the file layer or language the rule governs.
 3. Classify **`tier`**:
    - **`issue`** when violating the rule causes wrong runtime behavior, broken contracts/status codes, security/error leaks, DB connection/lock waste, hot-path latency, or flaky/vacuous tests.
    - **`style`** when the code works and performs fine, and the rule encodes structural, layout, DRY, naming, or test-readability taste.
 4. Classify **`enforcement`** via the **escalation ladder** (highest rung that works across repos you cannot edit):
    1. **Architecture / types** inside code the agent writes (prefer enforcing via union types or typed helpers when authoring).
-   2. **`ast-grep (<profile>)`** (or `ast-grep + prose (<profile>)` with `coverage: partial` when only part of the rule is structural) across profiles: `universal`, `angular`, `angular-v19`, `react`, `jasmine`, `testing-library`, `firestore`, `zod`, `path-aliases`.
+   2. **`ast-grep (<profile>)`** (or `ast-grep + prose (<profile>)` with `coverage: partial` when only part of the rule is structural) across profiles: `universal`, `angular`, `angular-v19`, `react`, `jasmine`, `testing-library`, `firestore`, `zod`, `path-aliases`, `go`.
    3. **`prose-only`** last — only for semantic judgment calls or cross-file type rules `ast-grep` cannot check.
 5. Phrase the rule positively (state what to write first). Skip one-off typos or purely local fixes.
 
@@ -78,6 +78,7 @@ Read [references/promotion-rules.md](references/promotion-rules.md) and apply th
      - `frontend` → [`../bmo-block-reviewer/references/frontend.md`](../bmo-block-reviewer/references/frontend.md)
      - `backend` → [`../bmo-block-reviewer/references/backend.md`](../bmo-block-reviewer/references/backend.md)
      - `database` → [`../bmo-block-reviewer/references/database.md`](../bmo-block-reviewer/references/database.md)
+     - `go` → [`../bmo-block-reviewer/references/go.md`](../bmo-block-reviewer/references/go.md)
      - `testing` → [`../bmo-block-reviewer/references/testing.md`](../bmo-block-reviewer/references/testing.md)
   3. Record the rule and its `enforcement` under **Active promoted rules** in [`ledger.md`](ledger.md).
 - **`tier: style` with 1 PR source:**

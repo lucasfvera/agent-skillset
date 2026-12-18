@@ -1,0 +1,37 @@
+id: go-indent-error-flow
+language: Go
+severity: warning
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Omit the redundant `else` block after an `if` branch that exits via `return`, `continue`, or `break`."
+note: "Keep the normal execution path unindented by ending the `if` branch early and placing the remaining code directly after it (hoist any `if`-initializer variables above the `if` when needed)."
+metadata:
+  domain: go
+  tier: style
+  coverage: partial
+  languages: [Go]
+rule:
+  kind: if_statement
+  all:
+    - not:
+        inside:
+          field: alternative
+          kind: if_statement
+    - has:
+        field: alternative
+        kind: block
+    - has:
+        field: consequence
+        kind: block
+        has:
+          kind: statement_list
+          has:
+            any:
+              - kind: return_statement
+              - kind: continue_statement
+              - kind: break_statement

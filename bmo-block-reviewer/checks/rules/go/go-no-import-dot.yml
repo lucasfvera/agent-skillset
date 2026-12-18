@@ -1,0 +1,22 @@
+id: go-no-import-dot
+language: Go
+severity: warning
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Avoid dot imports (`import .`); qualify imported symbols with their package name."
+note: "Dot imports obscure which package defines a symbol and risk name collisions when upstream packages add identifiers. Import the package normally (or with an explicit alias) and qualify references."
+metadata:
+  domain: go
+  tier: style
+  coverage: full
+  languages: [Go]
+rule:
+  kind: import_spec
+  has:
+    field: name
+    kind: dot

@@ -1,0 +1,42 @@
+id: go-context-first-param
+language: Go
+severity: warning
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Place `context.Context` as the first parameter in functions, methods, and test helpers."
+note: "Move `ctx context.Context` before all other parameters (including `*testing.T` in test helpers) to follow standard Go conventions."
+metadata:
+  domain: go
+  tier: style
+  coverage: full
+  languages: [Go]
+rule:
+  kind: parameter_declaration
+  all:
+    - has:
+        field: type
+        kind: qualified_type
+        regex: ^context\.Context$
+    - inside:
+        kind: parameter_list
+        inside:
+          field: parameters
+          any:
+            - kind: function_declaration
+            - kind: method_declaration
+            - kind: func_literal
+            - kind: method_elem
+            - kind: function_type
+    - follows:
+        kind: parameter_declaration
+        stopBy: end
+        not:
+          has:
+            field: type
+            kind: qualified_type
+            regex: ^context\.Context$

@@ -10,7 +10,7 @@ You are reviewing **one delivery block** from a `bmo-step-deliver` review digest
 
 1. Read and follow `{{SKILLS_DIR}}/bmo-block-reviewer/SKILL.md`.
 2. Check **Deterministic scan** below: when the parent orchestrator already ran `checks/run-checks.py`, skip re-checking the rule IDs listed under `Checked rules:` and focus on remaining prose rules. When marked `unavailable`, check every prose rule as backup.
-3. Load only the domain catalog files under `{{SKILLS_DIR}}/bmo-block-reviewer/references/` (`frontend.md`, `backend.md`, `database.md`, `testing.md`) triggered by the files listed below. For `Final diff — cross-unit & contracts` and `Final diff — security`, apply the Core rules in `{{SKILLS_DIR}}/bmo-block-reviewer/SKILL.md` and load only the catalogs named in **Touched domain catalogs** (including `testing.md` whenever production files changed).
+3. Load only the domain catalog files under `{{SKILLS_DIR}}/bmo-block-reviewer/references/` (`frontend.md`, `backend.md`, `database.md`, `go.md`, `testing.md`) triggered by the files listed below. For `Final diff — cross-unit & contracts` and `Final diff — security`, apply the Core rules in `{{SKILLS_DIR}}/bmo-block-reviewer/SKILL.md` and load only the catalogs named in **Touched domain catalogs** (including `testing.md` whenever production files changed).
 4. Inspect the **actual git diff** for every file in scope (`git -C "{{GIT_ROOT_ABSOLUTE_PATH}}" diff` for uncommitted blocks, or `git -C "{{GIT_ROOT_ABSOLUTE_PATH}}" diff {{BASE_REF}}...HEAD` for the final branch diff). Use handoff text as context only.
 5. Run **Pass 1 (`[issue]`)** (correctness, contracts, security, performance, test validity) before **Pass 2 (`[style]`)** (structure, conventions, readability) and return findings in the `bmo-block-reviewer` output shape:
    - **`Final diff — cross-unit & contracts`:** Focus on cross-file contracts, wiring, shared types/APIs, security boundaries, and regressions across units.
@@ -49,7 +49,7 @@ You are reviewing **one delivery block** from a `bmo-step-deliver` review digest
 ## Output requirements
 
 - Findings-first bullets ordered **`[issue]` before `[style]`** (`- [issue] [<rule-id>] ...`, `- [style] [<rule-id>] ...`); each states what is wrong, why it matters here (including a concrete bypass or exploit input for security findings), and what to change. On `Final diff — security`, cite the matching catalog `[rule-id]` when one applies or `[security-<category>]` (such as `[security-fail-open-parsing]`, `[security-redirect-bypass]`, `[security-authz]`) for adversarial defects.
-- **Catalog:** `core[, security][, frontend, backend, database, testing] — <triggered rule-ids or none>`, one line.
+- **Catalog:** `core[, security][, frontend, backend, database, go, testing] — <triggered rule-ids or none>`, one line.
 - **Verdict:** `<ship | fix style before ship | block — fix issues>`. Not `ship` unless **Catalog** is filled and zero `[issue]` or actionable `[style]` findings remain.
 - If the diff is unavailable, state that the review is limited and list what could not be verified.
 

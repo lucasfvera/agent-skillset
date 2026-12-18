@@ -1,0 +1,31 @@
+id: go-use-any
+valid:
+  - |
+    package demo
+    var v any
+    func Decode(in map[string]any) []any { return nil }
+  - |
+    package demo
+    import "io"
+    type ReaderCloser interface {
+      io.Reader
+      Close() error
+    }
+  - |
+    package demo
+    type Number interface {
+      ~int | ~int64 | ~float64
+    }
+    type Key interface {
+      comparable
+    }
+invalid:
+  - |
+    package demo
+    var v interface{}
+  - |
+    package demo
+    func Decode(in map[string]interface{}) []interface{} { return nil }
+  - |
+    package demo
+    func Cast(x any) (interface{}, bool) { return x, true }

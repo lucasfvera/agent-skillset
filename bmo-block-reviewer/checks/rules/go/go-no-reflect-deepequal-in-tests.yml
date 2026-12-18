@@ -1,0 +1,21 @@
+id: go-no-reflect-deepequal-in-tests
+language: Go
+severity: warning
+files:
+  - '**/*_test.go'
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Compare values in tests with `cmp.Equal`/`cmp.Diff` (or `slices.Equal`/`maps.Equal`) instead of `reflect.DeepEqual`."
+note: "`reflect.DeepEqual` compares unexported fields, produces no readable diff on failure, and miscompares types like `time.Time` or protobuf messages. Prefer `cmp.Diff(want, got)`."
+metadata:
+  domain: go
+  tier: style
+  coverage: full
+  languages: [Go]
+rule:
+  pattern: reflect.DeepEqual($A, $B)

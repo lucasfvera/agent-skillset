@@ -1,0 +1,24 @@
+id: go-use-any
+language: Go
+severity: warning
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Prefer `any` over `interface{}` in Go 1.18+ code."
+note: "`any` is the built-in alias for `interface{}` and is more concise and readable across signatures, maps, slices, and type constraints."
+metadata:
+  domain: go
+  tier: style
+  coverage: full
+  languages: [Go]
+rule:
+  kind: interface_type
+  not:
+    has:
+      any:
+        - kind: method_elem
+        - kind: type_elem

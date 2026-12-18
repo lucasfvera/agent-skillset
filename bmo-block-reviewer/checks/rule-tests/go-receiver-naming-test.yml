@@ -1,0 +1,34 @@
+id: go-receiver-naming
+valid:
+  - |
+    package client
+    type Client struct{}
+    func (c *Client) Fetch() error { return nil }
+  - |
+    package client
+    type MetricEngine struct{}
+    func (me *MetricEngine) Flush() {}
+  - |
+    package client
+    type Noop struct{}
+    func (*Noop) Close() error { return nil }
+  - |
+    package client
+    func Use(self string, this int) {}
+invalid:
+  - |
+    package client
+    type Client struct{}
+    func (this *Client) Fetch() error { return nil }
+  - |
+    package client
+    type Client struct{}
+    func (self Client) Fetch() error { return nil }
+  - |
+    package client
+    type Client struct{}
+    func (_ *Client) Close() error { return nil }
+  - |
+    package client
+    type Box[T any] struct{ v T }
+    func (this *Box[T]) Get() T { return this.v }

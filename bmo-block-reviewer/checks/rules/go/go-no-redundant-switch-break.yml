@@ -1,0 +1,29 @@
+id: go-no-redundant-switch-break
+language: Go
+severity: warning
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Omit redundant unlabeled `break` statements at the top level of `switch` cases."
+note: "Go `switch` cases do not fall through implicitly. Remove trailing unlabeled `break` statements and use a brief comment in intentionally empty cases."
+metadata:
+  domain: go
+  tier: style
+  coverage: full
+  languages: [Go]
+rule:
+  kind: break_statement
+  not:
+    has:
+      kind: label_name
+  inside:
+    kind: statement_list
+    inside:
+      any:
+        - kind: expression_case
+        - kind: type_case
+        - kind: default_case

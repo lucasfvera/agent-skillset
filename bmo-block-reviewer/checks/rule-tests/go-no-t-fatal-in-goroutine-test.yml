@@ -1,0 +1,84 @@
+id: go-no-t-fatal-in-goroutine
+valid:
+  - |
+    package demo
+    import "testing"
+    func TestDirect(t *testing.T) {
+      if err := work(); err != nil {
+        t.Fatalf("work() failed: %v", err)
+      }
+    }
+  - |
+    package demo
+    import "testing"
+    func TestGoroutineError(t *testing.T) {
+      go func() {
+        if err := work(); err != nil {
+          t.Errorf("work() failed: %v", err)
+          return
+        }
+      }()
+    }
+  - |
+    package demo
+    import "testing"
+    func TestSubtestInsideGoroutine(t *testing.T) {
+      go func() {
+        t.Run("sub", func(t *testing.T) {
+          t.Fatalf("ok inside subtest goroutine")
+        })
+      }()
+    }
+  - |
+    package demo
+    import "testing"
+    func TestDeferClosureOnMainGoroutine(t *testing.T) {
+      defer func() {
+        if err := cleanup(); err != nil {
+          t.Fatalf("cleanup() failed: %v", err)
+        }
+      }()
+    }
+invalid:
+  - |
+    package demo
+    import "testing"
+    func TestFatalInGoroutine(t *testing.T) {
+      go func() {
+        t.Fatalf("boom: %v", err)
+      }()
+    }
+  - |
+    package demo
+    import "testing"
+    func TestFailNowInGoroutine(t *testing.T) {
+      go func() {
+        t.FailNow()
+      }()
+    }
+  - |
+    package demo
+    import "testing"
+    func TestSkipInGoroutine(t *testing.T) {
+      go func() {
+        t.Skipf("cannot skip here")
+      }()
+    }
+  - |
+    package demo
+    import "testing"
+    func BenchmarkFatalInGoroutine(b *testing.B) {
+      go func() {
+        b.Fatal("bad")
+      }()
+    }
+  - |
+    package demo
+    import "testing"
+    func TestFatalInNonTestingRun(t *testing.T) {
+      go func() {
+        svc.Run(func() {
+          t.Fatalf("bad")
+        })
+      }()
+    }

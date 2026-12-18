@@ -1,0 +1,29 @@
+id: go-no-blank-import-in-lib
+valid:
+  - |
+    package main
+    import (
+      "net/http"
+      _ "net/http/pprof"
+    )
+    func main() { _ = http.ListenAndServe(":8080", nil) }
+  - |
+    package assets
+    import _ "embed"
+    //go:embed schema.sql
+    var schema string
+  - |
+    package store
+    import "database/sql"
+    func Open(dsn string) (*sql.DB, error) { return sql.Open("postgres", dsn) }
+invalid:
+  - |
+    package store
+    import _ "github.com/lib/pq"
+  - |
+    package imgutil
+    import (
+      "image"
+      _ "image/png"
+    )
+    var _ = image.Decode

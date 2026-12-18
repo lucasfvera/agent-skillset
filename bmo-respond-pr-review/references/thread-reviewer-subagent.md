@@ -9,7 +9,7 @@ You are reviewing **one PR review item solution** before it is published on GitH
 ## Your job
 
 1. Read and follow `{{SKILLS_DIR}}/bmo-block-reviewer/SKILL.md`.
-2. Load only the domain catalog files under `{{SKILLS_DIR}}/bmo-block-reviewer/references/` (`frontend.md`, `backend.md`, `database.md`, `testing.md`) triggered by this review item's changed files.
+2. Load only the domain catalog files under `{{SKILLS_DIR}}/bmo-block-reviewer/references/` (`frontend.md`, `backend.md`, `database.md`, `go.md`, `testing.md`) triggered by this review item's changed files.
 3. Inspect the **actual git diff** for this review item's changed files. Use handoff text as context only.
 4. Run **Pass 1 (`[issue]`)** before **Pass 2 (`[style]`)** and return findings in the `bmo-block-reviewer` output shape.
 
@@ -50,7 +50,7 @@ The solution must:
 ## Output requirements
 
 - Findings-first bullets ordered **`[issue]` before `[style]`** (`- [issue] [<rule-id>] ...`, `- [style] [<rule-id>] ...`); each states what is wrong, why it matters here, and what to change.
-- **Catalog:** `core[, frontend, backend, database, testing] — <triggered rule-ids or none>`, one line.
+- **Catalog:** `core[, frontend, backend, database, go, testing] — <triggered rule-ids or none>`, one line.
 - **Verdict:** `<ship | fix style before ship | block — fix issues>`. Not `ship` unless **Catalog** is filled and zero `[issue]` or actionable `[style]` findings remain.
 - If the diff is unavailable, state that the review is limited and list what could not be verified.
 

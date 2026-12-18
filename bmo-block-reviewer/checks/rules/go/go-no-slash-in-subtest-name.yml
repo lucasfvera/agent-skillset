@@ -1,0 +1,49 @@
+id: go-no-slash-in-subtest-name
+language: Go
+severity: warning
+files:
+  - '**/*_test.go'
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Avoid `/` in `t.Run`/`b.Run` subtest names; `/` is Go's subtest path separator for `go test -run`."
+note: "Use short identifier-like subtest names without `/` so individual subtests can be targeted cleanly with `go test -run TestFoo/subtest`."
+metadata:
+  domain: go
+  tier: style
+  coverage: partial
+  languages: [Go]
+rule:
+  kind: call_expression
+  all:
+    - has:
+        field: function
+        kind: selector_expression
+        regex: ^(t|b)\.Run$
+    - has:
+        field: arguments
+        kind: argument_list
+        all:
+          - has:
+              any:
+                - kind: interpreted_string_literal
+                  regex: /
+                - kind: raw_string_literal
+                  regex: /
+          - has:
+              kind: func_literal
+              has:
+                field: parameters
+                kind: parameter_list
+                has:
+                  kind: parameter_declaration
+                  has:
+                    field: type
+                    kind: pointer_type
+                    has:
+                      kind: qualified_type
+                      regex: ^testing\.[TB]$

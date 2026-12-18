@@ -1,0 +1,46 @@
+id: go-no-yoda-conditionals
+language: Go
+severity: warning
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Place the variable on the left side of `==`/`!=` comparisons instead of literal-first Yoda style."
+note: "Go prevents accidental assignment in `if` conditions at compile time, so write `err != nil` or `status == \"ok\"` instead of `nil != err` or `\"ok\" == status`."
+metadata:
+  domain: go
+  tier: style
+  coverage: full
+  languages: [Go]
+rule:
+  kind: binary_expression
+  all:
+    - has:
+        field: operator
+        regex: ^(==|!=)$
+    - has:
+        field: left
+        any:
+          - kind: interpreted_string_literal
+          - kind: raw_string_literal
+          - kind: int_literal
+          - kind: float_literal
+          - kind: rune_literal
+          - kind: "nil"
+          - kind: "true"
+          - kind: "false"
+    - has:
+        field: right
+        not:
+          any:
+            - kind: interpreted_string_literal
+            - kind: raw_string_literal
+            - kind: int_literal
+            - kind: float_literal
+            - kind: rune_literal
+            - kind: "nil"
+            - kind: "true"
+            - kind: "false"
