@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Review the changed files in two ordered passes: **Pass 1 (`[issue]`)** catches correctness, contract, security, performance, and false-test defects; **Pass 2 (`[style]`)** aligns structure, conventions, and readability to the author's style without crowding out strict issues.
 
-This skill covers a delivery-digest block, a PR-fix slice, or a domain slice of a branch diff. Parent skills (`bmo-builder`, `bmo-pr`, `bmo-respond-pr-review`) own subagent orchestration.
+This skill covers a delivery-digest block, a PR-fix slice, or a holistic cross-unit branch diff. Parent skills (`bmo-builder`, `bmo-pr`, `bmo-respond-pr-review`) own subagent orchestration.
 
 ## Review procedure
 

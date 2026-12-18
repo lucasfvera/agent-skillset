@@ -51,7 +51,7 @@ Write test files in `GIT_ROOT` and write recording scenarios to `$OUT/scenario.j
 
 - Name each test for the behavior it proves, in plain words. The test name is what a reviewer reads first.
 - Test through the surface the plan names (an exported function, a route, a page). When the plan introduces that surface, write against the name and signature the plan gives it.
-- Seed only synthetic data, reuse the repo's fixtures and factories, and handle authenticated browser scenarios per [`../bmo-record-evidence/SKILL.md#logins`](../bmo-record-evidence/SKILL.md#logins) (never hardcode credentials).
+- Seed only synthetic data, reuse the repo's fixtures and factories, keep assertions directly in each test body with fixed canned fakes, and handle authenticated browser scenarios per [`../bmo-record-evidence/SKILL.md#logins`](../bmo-record-evidence/SKILL.md#logins) (never hardcode credentials).
 - Give every scenario `assert` a `label` that states its criterion.
 - **Retry merge (`Target criteria` set):** Add new test cases alongside existing tests and merge new scenario steps into existing `$OUT/scenario.json` rather than overwriting earlier criteria's checks or steps.
 
@@ -77,6 +77,12 @@ For non-parity criteria, a check that passes is either wrong or proves the behav
 
 ## 5. Write the checks manifest
 
+Before taking `git hash-object` for the manifest, clean the written test files in `GIT_ROOT` so locked tests enter implementation clean:
+
+1. Run `python3 "$SKILLS_DIR/bmo-block-reviewer/checks/run-checks.py" --repo "$GIT_ROOT" --base HEAD` and fix every `[issue]` and actionable `[style]` hit on your written test files (on exit `2`, continue).
+2. Apply [`../bmo-no-comments/references/comment-hunter.md`](../bmo-no-comments/references/comment-hunter.md)'s keep-list to every comment you added in those test files: keep only justified keep-list comments and remove narrating or restating comments.
+3. If cleanup edited any test file, re-run its check on the current code to confirm it stays red (or **green on base (parity)**) before hashing.
+
 Always write a **Checks** section under `UNIT_ID` in `PLAN_PATH` (when `UNIT_ID` spans 2+ repos, label each heading `#### Checks (bmo-verifier — <repo>)`), listing checkable criteria in the table and any uncheckable criteria under `**Not checkable:**`. When `Target criteria` is set (retry), **update the existing `#### Checks` section in place** (merge new rows, refresh `**Locked files:**` hashes, and remove resolved items from `**Not checkable:**`) rather than appending a duplicate heading.
 
 ```markdown
@@ -90,4 +96,4 @@ Always write a **Checks** section under `UNIT_ID` in `PLAN_PATH` (when `UNIT_ID`
 **Already true / dropped rungs / skipped:** <one line each, or None>
 ```
 
-**Done:** The manifest covers every criterion in scope for `GIT_ROOT`, any uncheckable criteria are listed under `**Not checkable:**`, and every locked file has its hash. Report `PLAN_PATH` back to the caller.
+**Done:** Written test files passed pre-lock hygiene (`run-checks.py --base HEAD` when available plus `bmo-no-comments` keep-list) and still match their recorded base result; the manifest covers every criterion in scope for `GIT_ROOT`, lists any uncheckable criteria under `**Not checkable:**`, and hashes every locked file. Report `PLAN_PATH` back to the caller.
