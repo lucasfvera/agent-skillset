@@ -7,7 +7,7 @@ argument-hint: "[optional pr number/url or base ref]"
 
 # Diff simplifier (`bmo-diff-simplifier`)
 
-Read-only audit that identifies production lines to delete or simplify while preserving observable behavior, accessibility, contrast, SSR/hydration safety, and test coverage. Runs standalone (`/bmo-diff-simplifier [pr | base]`) or as a read-only subagent in [`bmo-builder`](../bmo-builder/SKILL.md) Phase `3c` when a unit exceeds `300` production LOC (excluding tests, lockfiles, snapshots, SVGs, and generated files).
+Read-only audit that identifies production lines to delete or simplify while preserving observable behavior, accessibility, contrast, SSR/hydration safety, and test coverage. Runs standalone (`/bmo-diff-simplifier [pr | base]`) or as a read-only subagent in [`bmo-builder`](../bmo-builder/SKILL.md#phase-3--per-unit-delivery-loop) Phase `3c` when a unit exceeds `200` production LOC (excluding tests, lockfiles, snapshots, SVGs, and generated files) **or** touches **security-sensitive changes** at any size (defined in `bmo-builder`).
 
 ## 1. Measure the diff and inspect source
 
@@ -15,9 +15,9 @@ Read-only audit that identifies production lines to delete or simplify while pre
    - **Subagent handoff:** Run the provided diff command (`git -C "<GIT_ROOT>" diff` + untracked files, or `<base>...HEAD`) with `--numstat`.
    - **Standalone PR (`<number|url>`):** Run `gh pr diff <pr>` and `gh pr view <pr> --json files`.
    - **Standalone branch (`[base]`, default `main`):** Run `git diff --numstat origin/<base>...HEAD` plus any uncommitted changes.
-2. **Ground against real source:** For every new file, framework override/eject, wrapper, helper module, or diff hunk `> 50` production LOC, read the actual upstream library/framework source (`node_modules`, base theme, stdlib) or closest sibling file in the repo to verify what already exists.
+2. **Ground against real source:** For every new file, framework override/eject, wrapper, helper module, security-sensitive hunk, or diff hunk `> 50` production LOC, read the actual upstream library/framework source (`node_modules`, base theme, stdlib) or closest sibling file in the repo to verify what already exists.
 
-**Done:** Every changed production file is accounted for with its `--numstat` LOC, and every new override, helper, or `> 50`-LOC hunk has been checked against real upstream or sibling files on disk.
+**Done:** Every changed production file is accounted for with its `--numstat` LOC, and every new override, helper, security-sensitive hunk, or `> 50`-LOC hunk has been checked against real upstream or sibling files on disk.
 
 ## 2. Audit four passes (in order)
 
@@ -38,7 +38,7 @@ Read-only audit that identifies production lines to delete or simplify while pre
 
 ## 3. Emit the cut plan
 
-Order rows by largest safe LOC saved. When total `low`/`medium`-fragility savings are `< 25` production LOC, output only the `Production LOC` line and `Verdict: lean — no meaningful cuts`.
+Order rows by largest safe LOC saved. When total `low`/`medium`-fragility savings are `< 25` production LOC (and no cut replaces custom security-sensitive logic with a platform/stdlib primitive), output only the `Production LOC` line and `Verdict: lean — no meaningful cuts`.
 
 ```markdown
 **Production LOC:** <current> → ~<projected> (-<saved>, -<pct>%)
