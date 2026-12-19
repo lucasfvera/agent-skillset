@@ -75,7 +75,7 @@ Markdown optimizes for **authoring speed** and **plain-text diffs**. HTML optimi
 | **Data flow** (transforms, pipelines) | `flowchart TD` or **layered SVG** (sources → stages → sinks) | Number stages if order matters. |
 | **User journey** (UI, branches, errors) | `flowchart` with decision nodes **or** horizontal step strip in HTML/CSS | Mirror real copy for critical step names when known. |
 | **State / status model** | Mermaid `stateDiagram-v2` | Pair with enum or schema names from code. |
-| **Before vs after** (migration) | **Two panels** (grid or side-by-side `<figure>`) + optional third “delta” mini-diagram | Same legend keys in both panels when possible. |
+| **Before vs after** (migration) | **Two panels** (grid or side-by-side `<figure>`) + optional third “delta” mini-diagram | Same colour key in both panels when possible. |
 | **Many similar items** (regions, flags, tenants) | **CSS grid “cards”** + color tokens from `:root` | Still a “diagram” for humans—keep density readable. |
 
 ### Mermaid starters (adapt labels)
