@@ -16,6 +16,8 @@ Do **not** replace repo-required Markdown (e.g. mandated `README.md`) unless the
 
 **Author’s caveat:** the source essay notes you often only need to ask for “an HTML file” without a skill; this skill still helps when you want **repeatable structure**, **a11y/Guidelines checks**, and **team-consistent** artifacts.
 
+**Content, hierarchy, pictures, colour and tone** follow [`../bmo-doc-design/SKILL.md`](../bmo-doc-design/SKILL.md); this skill adds the HTML mechanics (file, semantics, accessibility, diagram tooling).
+
 ## When to choose HTML over Markdown
 
 Use this skill when **any** of the following is true:
@@ -30,8 +32,8 @@ For **short** answers in chat, plain Markdown or prose in the reply is enough—
 ## Operating rules
 
 1. **Single coherent file first** — Default: `docs/<topic-slug>.html` at repo root or path the user gives. Self-contained `<style>`; add `<script type="module">` only when needed (e.g. Mermaid).
-2. **Technical rigor** — Accurate paths, queue names, types, and behavior; cite code with `` `path/to/file` `` and line ranges when pointing at the repo. Distinguish “current behavior” from “removed/legacy”.
-3. **Graphics-first (default)** — For any topic with **2+ actors** (services, users, queues, DBs), **non-linear control flow**, or **migration / before-after**, include at least **one primary diagram** (inline SVG, Mermaid, or a small **HTML/CSS “card + arrow” topology**). Typical shapes: **service / queue communication**; **data or request flow**; **user journey** (steps + branches); **state machine**; **layered architecture**. Wrap each in `<figure>` + `<figcaption>` that states what the reader should **take away**; add a **short legend** or numbered callouts when symbols need decoding. Prefer **vector** (SVG, Mermaid) over long prose; use `<img>` only when assets exist or are essential—always `width`, `height`, and meaningful `alt`. Patterns and diagram-type picks: [reference.md](reference.md#diagram-playbook).
+2. **Technical rigor** — Accurate paths, queue names, types, and behavior; place code, identifiers, and file paths (`` `path/to/file` `` and line ranges) in the collapsed `<details>` block at the end per `bmo-doc-design`. Distinguish “current behavior” from “removed/legacy”.
+3. **Graphics-first (default)** — For any topic with **2+ actors** (services, users, queues, DBs), **non-linear control flow**, or **migration / before-after**, include at least **one primary diagram** (inline SVG, Mermaid, or a small **HTML/CSS “card + arrow” topology**). Typical shapes: **service / queue communication**; **data or request flow**; **user journey** (steps + branches); **state machine**; **layered architecture**. Wrap each in `<figure>` + `<figcaption>` that states what the reader should **take away**; decode colours with the one-line colour key from `bmo-doc-design`. Prefer **vector** (SVG, Mermaid) over long prose; use `<img>` only when assets exist or are essential—always `width`, `height`, and meaningful `alt`. Patterns and diagram-type picks: [reference.md](reference.md#diagram-playbook).
 4. **Readable and scannable** — Table of contents (`<nav aria-label="Table of contents">`), `<main id="main">`, sections with stable `id`s, **skip link** to main, **heading order** `h1` → `h2` → `h3`.
 5. **Inclusive layout** — `color-scheme: light dark`; `prefers-reduced-motion` for `scroll-behavior` and any motion; **`:focus-visible`** on links; **meaningful `meta name="description"`**; diagrams: `role="img"`, `aria-label` or `<title>` inside SVG.
 6. **Figures** — Use `<figure>` / `<figcaption>` for diagrams; `<table>` with `<th scope="col">` for contracts.
@@ -44,7 +46,7 @@ For **short** answers in chat, plain Markdown or prose in the reply is enough—
 
 - `<!DOCTYPE html>`, `<html lang="en">` (or appropriate `lang`).
 - `<head>`: charset, viewport, title, meta description.
-- `<body>`: skip link → `<header>` (title + lede) → `<main>`: optional `<nav class="toc">` → `<article>` with `<section id="...">` (each major concept: consider **figure + short prose**, not prose alone).
+- `<body>`: skip link → `<header>` (title + ≤20-word headline + one-line colour key) → `<main>`: optional `<nav class="toc">` → `<article>` with point-stating `<section id="...">` (heading + `<figure>` + ≤1-line caption), open-points list, and collapsed `<details>` at the end for code, identifiers, and paths.
 - CSS variables for `--bg`, `--surface`, `--text`, `--muted`, `--border`, `--accent`; `max-width` on `main`/`header` (~52rem); `line-height` ~1.6; `pre`/`code` styles.
 - Footer or `<aside>` for “related links”, changelog, or self-audit.
 
