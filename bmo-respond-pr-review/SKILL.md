@@ -176,7 +176,7 @@ For **each review item** with `needsBlockReview: true`:
    - Git root and diff base (`HEAD` before commit, or staged diff)
    - One sibling file to compare against when pattern drift is likely
 
-**Subagent rules:** read `bmo-block-reviewer/SKILL.md` and only the matching domain catalogs (`references/{frontend,backend,database,testing}.md`); review only that review item's diff in two passes (`[issue]` then `[style]`); leave file edits to the parent.
+**Subagent rules:** read `bmo-block-reviewer/SKILL.md` and only the matching domain catalogs (`references/{frontend,backend,database,go,testing}.md`); review only that review item's diff in two passes (`[issue]` then `[style]`); leave file edits to the parent.
 
 **Parent triage after all subagents return:**
 

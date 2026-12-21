@@ -2,7 +2,7 @@
 
 ## Goal
 
-Distill raw PR review threads into **one-line, positive-target rules** classified by **domain** (`core | frontend | backend | database | testing`) and **tier** (`issue | style`).
+Distill raw PR review threads into **one-line, positive-target rules** classified by **domain** (`core | frontend | backend | database | go | testing`) and **tier** (`issue | style`).
 
 ## 1. Domain routing (`domain`)
 
@@ -10,11 +10,12 @@ Pick the narrowest file layer the rule governs:
 
 | Domain | Target file in `bmo-block-reviewer` | Triggers / scope |
 |--------|-------------------------------------|------------------|
-| `core` | `SKILL.md` | Universal TypeScript typing, strict equality, error narrowing, decimal math, secret logging, general DRY/helper/comment hygiene |
+| `core` | `SKILL.md` | Cross-language error/secret/decimal/latency hygiene and universal JS/TS typing, strict equality, and helper conventions |
 | `frontend` | `references/frontend.md` | UI components, client hooks, form/view state, event handlers vs effects, DOM structure, CSS/design tokens |
 | `backend` | `references/backend.md` | HTTP/gRPC/message handlers, routes, middleware, service boundaries, HTTP/auth status mapping, wire schemas/protos, codegen |
 | `database` | `references/database.md` | SQL queries, repositories/stores, DB transactions/locks, `CHECK` constraints, migrations |
-| `testing` | `references/testing.md` | Unit, component, and integration specs (`*.test.*`, `*.spec.*`), fixtures, mocks, query priority, suite harnesses/ports |
+| `go` | `references/go.md` | Go production code, modules, and Go-specific tests (`*.go`, `go.mod`, `go.work`): error handling, goroutines, context, interfaces, naming, stdlib `testing`/`cmp` |
+| `testing` | `references/testing.md` | Unit, component, and integration specs (`*.test.*`, `*.spec.*`, `*_test.go`), fixtures, mocks, query priority, suite harnesses/ports (Go-specific idioms route to `go`) |
 
 ## 2. Severity tier (`tier`)
 

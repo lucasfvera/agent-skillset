@@ -10,9 +10,10 @@ This is the only leash. When you aren't sure an entry applies, the comment dies.
 
 1. Legal or license headers.
 2. Behavior forced by something outside our code that we can't reshape: a dependency, platform, vendor, or protocol. Name that thing in the verdict.
-3. Doc comments that define a public API contract: an exported function, component, or endpoint other packages call.
+3. Doc comments that define a public API contract: an exported function, component, or endpoint other packages call; in Go, package/binary comments (`// Package ...`, `// Binary ...`), exported declarations (types, functions, methods, vars, consts, interface methods), and unexported types/functions/interfaces with non-obvious contracts.
 4. Links to an issue, RFC, or vendor doc that explain a constraint the code can't express.
-5. Formatter directives (`// prettier-ignore`), functional compiler/bundler/test-runner directives (`/// <reference .../>`, `//go:build`, `//go:embed`, `//go:generate`, `@vitest-environment`/`@jest-environment`, `/* @vite-ignore */`, `/* webpackChunkName */`), and lint/type suppressions (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `# noqa`, `# type: ignore`) only after looking up the rule: keep negative type-test `@ts-expect-error` assertions, third-party type bugs (entry 2), or style-only/wrong-for-this-line rules; any suppression guarding correctness or safety is **`RESHAPE <in-diff-symbol>`** on the suppressed code.
+5. Formatter directives (`// prettier-ignore`), functional compiler/bundler/test-runner directives (`/// <reference .../>`, `//go:build`, `//go:embed`, `//go:generate`, `//go:noinline`, Go runnable example assertions `// Output:` / `// Unordered output:`, `@vitest-environment`/`@jest-environment`, `/* @vite-ignore */`, `/* webpackChunkName */`), and lint/type suppressions (`eslint-disable`, `//nolint:...`, `@ts-ignore`, `@ts-expect-error`, `# noqa`, `# type: ignore`) only after looking up the rule: keep negative type-test `@ts-expect-error` assertions, third-party type bugs (entry 2), or style-only/wrong-for-this-line rules; any suppression guarding correctness or safety is **`RESHAPE <in-diff-symbol>`** on the suppressed code.
+6. Narrow Go semantic signals required by Go style: inline explanations for intentionally discarded errors (`_ = ... // ...`), `// if NO error` signal boosts on inverted `err == nil` checks, brief comments inside intentionally empty `switch` cases, and exit-condition comments on non-obvious goroutine lifetimes.
 
 ## Verdicts
 

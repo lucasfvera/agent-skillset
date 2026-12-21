@@ -1,0 +1,36 @@
+id: go-no-reflect-deepequal-in-tests
+valid:
+  - |
+    package demo
+    import (
+      "testing"
+      "github.com/google/go-cmp/cmp"
+    )
+    func TestEqual(t *testing.T) {
+      if diff := cmp.Diff(want, got); diff != "" {
+        t.Errorf("mismatch (-want +got):\n%s", diff)
+      }
+    }
+  - |
+    package demo
+    import (
+      "slices"
+      "testing"
+    )
+    func TestSlice(t *testing.T) {
+      if !slices.Equal(got, want) {
+        t.Errorf("got %v, want %v", got, want)
+      }
+    }
+invalid:
+  - |
+    package demo
+    import (
+      "reflect"
+      "testing"
+    )
+    func TestEqual(t *testing.T) {
+      if !reflect.DeepEqual(got, want) {
+        t.Errorf("got %v, want %v", got, want)
+      }
+    }

@@ -1,0 +1,27 @@
+id: go-no-context-todo
+valid:
+  - |
+    package svc
+    import "context"
+    func Run(ctx context.Context) error { return doWork(ctx) }
+  - |
+    package main
+    import "context"
+    func main() {
+      ctx := context.Background()
+      _ = ctx
+    }
+invalid:
+  - |
+    package svc
+    import "context"
+    func Run() error {
+      return doWork(context.TODO())
+    }
+  - |
+    package svc
+    import "context"
+    func Load() {
+      ctx := context.TODO()
+      _ = ctx
+    }

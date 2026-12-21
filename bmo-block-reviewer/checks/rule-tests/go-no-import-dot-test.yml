@@ -1,0 +1,26 @@
+id: go-no-import-dot
+valid:
+  - |
+    package demo
+    import "fmt"
+    func Greet() { fmt.Println("hi") }
+  - |
+    package demo
+    import (
+      myfmt "fmt"
+      _ "embed"
+    )
+    var _ = myfmt.Sprint
+invalid:
+  - |
+    package demo
+    import . "fmt"
+    func Greet() { Println("hi") }
+  - |
+    package demo
+    import (
+      "strings"
+      . "math"
+    )
+    var _ = strings.TrimSpace
+    var _ = Abs(-1)

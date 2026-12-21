@@ -1,0 +1,76 @@
+id: go-test-helper-marks-t-helper
+valid:
+  - |
+    package demo
+    import "testing"
+    func TestMain(t *testing.T) {
+      t.Fatalf("top-level test does not call t.Helper")
+    }
+  - |
+    package demo
+    import "testing"
+    func BenchmarkParse(b *testing.B) {
+      b.Fatalf("benchmark does not call b.Helper")
+    }
+  - |
+    package demo
+    import "testing"
+    func mustLoad(t *testing.T, path string) []byte {
+      t.Helper()
+      data, err := readFile(path)
+      if err != nil {
+        t.Fatalf("readFile(%q) failed: %v", path, err)
+      }
+      return data
+    }
+  - |
+    package demo
+    import "testing"
+    func withTempDir(t *testing.T) string {
+      return t.TempDir()
+    }
+  - |
+    package demo
+    import "testing"
+    func runSubtest(t *testing.T) {
+      t.Run("case", func(t *testing.T) {
+        t.Fatalf("inside subtest closure")
+      })
+    }
+  - |
+    package demo
+    import "testing"
+    func registerCleanup(t *testing.T) {
+      t.Cleanup(func() {
+        t.Errorf("inside cleanup closure")
+      })
+    }
+invalid:
+  - |
+    package demo
+    import "testing"
+    func mustLoad(t *testing.T, path string) []byte {
+      data, err := readFile(path)
+      if err != nil {
+        t.Fatalf("readFile(%q) failed: %v", path, err)
+      }
+      return data
+    }
+  - |
+    package demo
+    import (
+      "context"
+      "testing"
+    )
+    func checkState(ctx context.Context, tb testing.TB) {
+      if err := verify(ctx); err != nil {
+        tb.Errorf("verify() failed: %v", err)
+      }
+    }
+  - |
+    package demo
+    import "testing"
+    type harness struct{}
+    func (h *harness) start(t *testing.T) {
+      t.Fatal("failed to start")
+    }

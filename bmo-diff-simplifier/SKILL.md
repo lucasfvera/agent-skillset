@@ -11,7 +11,7 @@ Read-only audit that identifies production lines to delete or simplify while pre
 
 ## 1. Measure the diff and inspect source
 
-1. **Load diff and production LOC per file** (excluding `*.test.*`, `*.spec.*`, lockfiles, snapshots, `*.svg`, and generated files):
+1. **Load diff and production LOC per file** (excluding `*.test.*`, `*.spec.*`, `*_test.go`, lockfiles, snapshots, `*.svg`, and generated files):
    - **Subagent handoff:** Run the provided diff command (`git -C "<GIT_ROOT>" diff` + untracked files, or `<base>...HEAD`) with `--numstat`.
    - **Standalone PR (`<number|url>`):** Run `gh pr diff <pr>` and `gh pr view <pr> --json files`.
    - **Standalone branch (`[base]`, default `main`):** Run `git diff --numstat origin/<base>...HEAD` plus any uncommitted changes.

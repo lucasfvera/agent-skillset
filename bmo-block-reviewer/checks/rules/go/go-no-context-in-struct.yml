@@ -1,0 +1,28 @@
+id: go-no-context-in-struct
+language: Go
+severity: error
+ignores:
+  - '**/*_test.go'
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Do not store `context.Context` in a struct field; pass it explicitly as the first parameter to each method that needs it."
+note: "Storing a request-scoped `context.Context` inside a struct obscures cancellation lifetimes and couples unrelated calls to a stale deadline. Pass `ctx context.Context` directly to methods instead."
+metadata:
+  domain: go
+  tier: issue
+  coverage: partial
+  languages: [Go]
+rule:
+  kind: field_declaration
+  inside:
+    kind: field_declaration_list
+    inside:
+      kind: struct_type
+  has:
+    field: type
+    kind: qualified_type
+    regex: ^context\.Context$

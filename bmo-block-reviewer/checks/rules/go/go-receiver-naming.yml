@@ -1,0 +1,30 @@
+id: go-receiver-naming
+language: Go
+severity: warning
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Name method receivers with a concise 1-2 letter abbreviation of the receiver type instead of `this`, `self`, or `_` (omit unused receiver names)."
+note: "Use a consistent short abbreviation derived from the type name (for example `c` for `*Client`), or omit the name entirely (`func (*Client) Close()`) when the receiver is unused."
+metadata:
+  domain: go
+  tier: style
+  coverage: partial
+  languages: [Go]
+rule:
+  kind: parameter_declaration
+  inside:
+    kind: parameter_list
+    inside:
+      field: receiver
+      kind: method_declaration
+  has:
+    field: name
+    any:
+      - kind: blank_identifier
+      - kind: identifier
+        regex: ^(?i:this|self)$|^_$

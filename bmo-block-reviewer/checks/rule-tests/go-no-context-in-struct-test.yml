@@ -1,0 +1,32 @@
+id: go-no-context-in-struct
+valid:
+  - |
+    package client
+    import "context"
+    type Client struct {
+      baseURL string
+      onEvent func(context.Context) error
+      reqs    chan context.Context
+    }
+    func (c *Client) Fetch(ctx context.Context, id string) error { return nil }
+  - |
+    package client
+    type CustomCtx struct{ Value string }
+    type Runner struct {
+      ctx *CustomCtx
+    }
+invalid:
+  - |
+    package client
+    import "context"
+    type Worker struct {
+      ctx context.Context
+      id  string
+    }
+  - |
+    package client
+    import "context"
+    type Embedded struct {
+      context.Context
+      name string
+    }

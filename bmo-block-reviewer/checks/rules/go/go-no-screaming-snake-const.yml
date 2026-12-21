@@ -1,0 +1,33 @@
+id: go-no-screaming-snake-const
+language: Go
+severity: warning
+ignores:
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Use `MixedCaps` or `mixedCaps` for Go constants instead of `SCREAMING_SNAKE_CASE`."
+note: "Go uses capitalization to control visibility rather than all-caps with underscores. Rename constants like `MAX_RETRIES` to `MaxRetries` (exported) or `maxRetries` (unexported)."
+metadata:
+  domain: go
+  tier: style
+  coverage: partial
+  languages: [Go]
+rule:
+  kind: identifier
+  regex: ^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$
+  inside:
+    field: name
+    kind: const_spec
+  not:
+    inside:
+      kind: source_file
+      stopBy: end
+      has:
+        kind: import_spec
+        stopBy: end
+        has:
+          field: path
+          regex: '^["`]C["`]$'

@@ -1,0 +1,46 @@
+id: go-no-slash-in-subtest-name
+valid:
+  - |
+    package demo
+    import "testing"
+    func TestParse(t *testing.T) {
+      t.Run("valid_path", func(t *testing.T) {
+        p := "a/b/c"
+        _ = p
+      })
+    }
+  - |
+    package demo
+    import "testing"
+    func TestTable(t *testing.T) {
+      for _, tc := range tests {
+        t.Run(tc.name, func(t *testing.T) {})
+      }
+    }
+  - |
+    package demo
+    import "testing"
+    func TestNonSubtestRun(t *testing.T) {
+      var b fakeBuilder
+      b.Run("/api/v1/items")
+      b.Run("go", "./pkg/...")
+    }
+invalid:
+  - |
+    package demo
+    import "testing"
+    func TestRoutes(t *testing.T) {
+      t.Run("GET /users", func(t *testing.T) {})
+    }
+  - |
+    package demo
+    import "testing"
+    func TestUnnamedParam(t *testing.T) {
+      t.Run("a/b", func(*testing.T) {})
+    }
+  - |
+    package demo
+    import "testing"
+    func BenchmarkRoutes(b *testing.B) {
+      b.Run(`api/v1`, func(b *testing.B) {})
+    }

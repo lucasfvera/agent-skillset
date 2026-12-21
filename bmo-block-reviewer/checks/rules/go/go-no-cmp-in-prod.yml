@@ -1,0 +1,34 @@
+id: go-no-cmp-in-prod
+language: Go
+severity: error
+ignores:
+  - '**/*_test.go'
+  - '**/test_*.go'
+  - '**/*testutil*.go'
+  - '**/*testhelper*.go'
+  - '**/*test/**'
+  - '**/tests/**'
+  - '**/testutil/**'
+  - '**/testutils/**'
+  - '**/testhelper/**'
+  - '**/testhelpers/**'
+  - '**/testing/**'
+  - '**/testdata/**'
+  - '**/*.pb.go'
+  - '**/*.pb.gw.go'
+  - '**/*_gen.go'
+  - '**/*_generated.go'
+  - '**/zz_generated.*.go'
+  - '**/vendor/**'
+message: "Keep `github.com/google/go-cmp/cmp` (and `cmpopts`) strictly in tests and test-helper packages."
+note: "`cmp` is designed for test assertions and intentionally panics on unexported struct fields or suspect comparisons. Implement explicit equality methods or compare fields directly in production code."
+metadata:
+  domain: go
+  tier: issue
+  coverage: full
+  languages: [Go]
+rule:
+  kind: import_spec
+  has:
+    field: path
+    regex: '^["`]github\.com/google/go-cmp/cmp(?:/cmpopts)?["`]$'

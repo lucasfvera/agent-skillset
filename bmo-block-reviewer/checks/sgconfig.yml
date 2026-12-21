@@ -8,5 +8,6 @@ ruleDirs:
   - rules/firestore
   - rules/zod
   - rules/path-aliases
+  - rules/go
 testConfigs:
   - testDir: rule-tests

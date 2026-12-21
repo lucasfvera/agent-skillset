@@ -1,6 +1,6 @@
 # Testing review rules (`testing`)
 
-Apply when the diff touches unit, component, or integration tests (`*.test.*`, `*.spec.*`), test fixtures, spies/mocks, or suite harnesses.
+Apply when the diff touches unit, component, or integration tests (`*.test.*`, `*.spec.*`, `*_test.go`), test fixtures, spies/mocks, or suite harnesses. On `*_test.go`, defer Go-specific testing idioms (stdlib `testing`, `cmp`, subtests, helpers, `MixedCaps` constants) to [`go.md`](go.md).
 
 ## 1. Strict issues (`[issue]`)
 
@@ -42,4 +42,4 @@ Check these after Pass 1. Align the spec to these patterns without crowding out 
 - **[test-real-logger-off]** Use the real logger configured with `LogLevel.OFF` and spies when asserting log behavior rather than mocking the logger interface.
 - **[no-non-contract-negative-tests]** Restrict negative assertions to hard contracts and regression fixes; omit assertions that removed paths, route constants, or unchosen product options are absent.
 - **[no-overlapping-method-tests]** Scope each spec to the unit under review without re-testing behavior owned by another method or already covered in a sibling spec.
-- **[test-names-describe-behavior]** Name tests for the enduring product behavior (not a feature flag, plan unit, or removed condition), extract repeated test strings into local `SCREAMING_SNAKE_CASE` constants, and place new integration specs in the same folder as sibling endpoint tests (`match-sibling-test-location`).
+- **[test-names-describe-behavior]** Name tests for the enduring product behavior (not a feature flag, plan unit, or removed condition), extract repeated test strings into local `SCREAMING_SNAKE_CASE` constants in JS/TS (`MixedCaps` in Go), and place new integration specs in the same folder as sibling endpoint tests (`match-sibling-test-location`).
