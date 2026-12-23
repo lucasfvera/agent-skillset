@@ -170,3 +170,4 @@ Updater-only state for [`bmo-update-block-reviewer-skill`](SKILL.md). **Reviewer
 | `no-overlapping-method-tests` | `testing` | `style` | 2 | prose-only | `bmo-block-reviewer/references/testing.md` |
 | `test-names-describe-behavior` | `testing` | `style` | 3 | ast-grep + prose (`universal`) | `bmo-block-reviewer/references/testing.md` |
 | `damp-tests` | `testing` | `style` | user | prose-only | `bmo-block-reviewer/references/testing.md` |
+| `test-adds-real-value` | `testing` | `style` | user (keep runtime/contract tests; prune static-declaration & subsumed checks) | prose-only | `bmo-block-reviewer/references/testing.md` |

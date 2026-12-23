@@ -39,9 +39,9 @@ Give the reviewer what the diff cannot: why the change exists, any rejected alte
 
 ## 2. Run pre-PR checks
 
-Run the repository's `lint`, `typecheck`, and `test` commands on the committed `HEAD` per [`../hooks/pr-checks.md`](../hooks/pr-checks.md) until every present family exits `0` (skip only if every required check family already passed on this exact committed `HEAD` with a clean working tree). When the plan has a **Checks** manifest for this branch's unit, also verify that every executable non-scenario check (unit, integration, or CLI command) in that manifest exited `0` on the committed `HEAD` (running any command not already covered by `pr-checks.md`) so the `After` column reflects `HEAD`.
+Run the repository's `lint`, `typecheck`, and `test` commands on the committed `HEAD` per [`../hooks/pr-checks.md`](../hooks/pr-checks.md) until every present family exits `0` (skip only if every required check family already passed on this exact committed `HEAD` with a clean working tree). When the plan has a **Checks** manifest for this branch's unit, also verify that every remaining executable non-scenario check (unit, integration, or CLI command — skipping checks logged as `pruned after green`) in that manifest exited `0` on the committed `HEAD` (running any remaining command not already covered by `pr-checks.md`) so the `After` column reflects `HEAD`.
 
-**Done:** All discovered check families and any executable non-scenario manifest checks exited `0` on the committed `HEAD`.
+**Done:** All discovered check families and any remaining (non-pruned) executable non-scenario manifest checks exited `0` on the committed `HEAD`.
 
 ---
 
