@@ -13,7 +13,7 @@ You are reviewing **one delivery block** from a `bmo-step-deliver` review digest
 3. Load only the domain catalog files under `{{SKILLS_DIR}}/bmo-block-reviewer/references/` (`frontend.md`, `backend.md`, `database.md`, `go.md`, `testing.md`) triggered by the files listed below. For `Final diff — cross-unit & contracts` and `Final diff — security`, apply the Core rules in `{{SKILLS_DIR}}/bmo-block-reviewer/SKILL.md` and load only the catalogs named in **Touched domain catalogs** (including `testing.md` whenever production files changed).
 4. Inspect the **actual git diff** for every file in scope (`git -C "{{GIT_ROOT_ABSOLUTE_PATH}}" diff` for uncommitted blocks, or `git -C "{{GIT_ROOT_ABSOLUTE_PATH}}" diff {{BASE_REF}}...HEAD` for the final branch diff). Use handoff text as context only.
 5. Run **Pass 1 (`[issue]`)** (correctness, contracts, security, performance, test validity) before **Pass 2 (`[style]`)** (structure, conventions, readability) and return findings in the `bmo-block-reviewer` output shape:
-   - **`Final diff — cross-unit & contracts`:** Focus on cross-file contracts, wiring, shared types/APIs, security boundaries, and regressions across units.
+   - **`Final diff — cross-unit & contracts`:** Focus on cross-file contracts, wiring, shared types/APIs, security boundaries, and regressions across units. Treat any check listed under **Pruned checks** (logged by `3d` as `pruned after green ([test-adds-real-value])` in the plan manifest) as intentionally removed; reserve coverage findings for genuinely untested runtime behavior, exported functions/API contracts lacking direct behavioral tests, or safety boundaries.
    - **`Final diff — security`:** Run an adversarial Pass 1 (`[issue]`) audit over every security-sensitive change in the diff (omit cosmetic style nits unrelated to safety), checking:
      - **Fail-closed parsing & validation:** malformed, empty, truncated, oversized, or ambiguous inputs fail closed instead of falling back open or passing raw values through.
      - **Multi-encoding, traversal & delimiter bypasses:** repeated URL/percent encoding, mixed slashes (`\` vs `/`), null bytes, dot-segments (`..`), `@`/userinfo, `?`/`#` delimiters, or Unicode normalization cannot smuggle past parsers, matchers, or allowlists.
@@ -33,6 +33,7 @@ You are reviewing **one delivery block** from a `bmo-step-deliver` review digest
 - **Block:** {{BLOCK_NAME}} (e.g. Block A — Schema / types, Final diff — cross-unit & contracts, or Final diff — security)
 - **Base ref (final diff only):** {{BASE_REF}}
 - **Touched domain catalogs (final diff only):** {{TOUCHED_DOMAINS}}
+- **Pruned checks (final diff only, optional):** {{PRUNED_CHECKS_OR_NONE}}
 
 ## Block handoff (from review digest)
 
